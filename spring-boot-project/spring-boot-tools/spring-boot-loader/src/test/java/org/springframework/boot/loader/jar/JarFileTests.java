@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -664,6 +665,26 @@ class JarFileTests {
 			assertThat(entry.getLastModifiedTime().toInstant()).isEqualTo(Instant.EPOCH);
 			assertThat(entry.getName()).isEqualTo("1.dat");
 		}
+	}
+
+	@Test
+	void mismatchedStreamEntriesThrowsException() throws IOException {
+		File mismatchJar = new File("src/test/resources/jars/mismatch.jar");
+		IllegalStateException failure = null;
+		try (JarFile outerJarFile = new JarFile(mismatchJar)) {
+			JarFile nestedJarFile = outerJarFile.getNestedJarFile(outerJarFile.getJarEntry("inner.jar"));
+			Enumeration<java.util.jar.JarEntry> entries = nestedJarFile.entries();
+			while (entries.hasMoreElements()) {
+				try {
+					entries.nextElement().getCodeSigners();
+				}
+				catch (IllegalStateException ex) {
+					failure = (failure != null) ? failure : ex;
+				}
+			}
+		}
+		assertThat(failure)
+			.hasMessage("Content mismatch when reading security info for entry 'content' (content check)");
 	}
 
 	private File createJarFileWithEpochTimeOfZero() throws Exception {
