@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.EnumSet;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
@@ -32,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.util.FileSystemUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /**
  * Tests for {@link ApplicationTemp}.
@@ -82,6 +85,38 @@ class ApplicationTempTests {
 		if (fileSystem.supportedFileAttributeViews().contains("posix")) {
 			assertDirectoryPermissions(path);
 			assertDirectoryPermissions(temp.getDir("sub").toPath());
+		}
+	}
+
+	@Test
+	void whenDirectoryExistsWithWrongPermissionsGetDirThrows() throws IOException {
+		ApplicationTemp temp = new ApplicationTemp();
+		Path path = temp.getDir().toPath();
+		try {
+			Files.getFileAttributeView(path, PosixFileAttributeView.class)
+				.setPermissions(EnumSet.allOf(PosixFilePermission.class));
+			assertThatIllegalStateException().isThrownBy(new ApplicationTemp()::getDir)
+				.withMessageContaining("does not have the permissions");
+		}
+		finally {
+			FileSystemUtils.deleteRecursively(path);
+		}
+	}
+
+	@Test
+	void whenSymlinkExistsInDirectoryLocationGetDirThrows() throws IOException {
+		ApplicationTemp temp = new ApplicationTemp();
+		Path path = temp.getDir().toPath();
+		FileSystemUtils.deleteRecursively(path);
+		Path linkTarget = Files.createTempDirectory("application-test-tests");
+		try {
+			Files.createSymbolicLink(path, linkTarget);
+			assertThatIllegalStateException().isThrownBy(new ApplicationTemp()::getDir)
+				.withMessageContaining("already exists but it is not a directory");
+		}
+		finally {
+			Files.deleteIfExists(path);
+			FileSystemUtils.deleteRecursively(linkTarget);
 		}
 	}
 
