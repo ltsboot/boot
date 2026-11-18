@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -96,6 +98,37 @@ class HttpHeaderAccessManagerTests {
 	void disallowsWrongHeader() {
 		this.request.addHeader("X-WRONG", SECRET);
 		assertThat(this.manager.isAllowed(this.serverRequest)).isFalse();
+	}
+
+	@Test
+	void disallowsSecretWithSamePrefix() {
+		this.request.addHeader(HEADER, SECRET + "x");
+		assertThat(this.manager.isAllowed(this.serverRequest)).isFalse();
+		this.request.removeHeader(HEADER);
+		this.request.addHeader(HEADER, SECRET.substring(0, SECRET.length() - 1));
+		assertThat(this.manager.isAllowed(this.serverRequest)).isFalse();
+	}
+
+	@Test
+	void disallowsEmptySecret() {
+		this.request.addHeader(HEADER, "");
+		assertThat(this.manager.isAllowed(this.serverRequest)).isFalse();
+	}
+
+	@Test
+	void allowsMatchingNonAsciiSecret() {
+		String secret = "p\u00e4ssw\u00f6rd\u20ac";
+		HttpHeaderAccessManager manager = new HttpHeaderAccessManager(HEADER, secret);
+		this.request.addHeader(HEADER, secret);
+		assertThat(manager.isAllowed(this.serverRequest)).isTrue();
+	}
+
+	@Test
+	void expectedSecretIsNotHeldAsStringThatCouldBeComparedWithEquals() {
+		// Timing cannot be unit tested reliably, so assert the secret is held as bytes
+		// (compared with MessageDigest.isEqual) rather than as a String (String.equals
+		// returns at the first differing character)
+		assertThat(ReflectionTestUtils.getField(this.manager, "expectedSecret")).isInstanceOf(byte[].class);
 	}
 
 }
