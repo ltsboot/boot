@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -106,6 +107,15 @@ class EndpointRequestTests {
 	void toEndpointIdShouldNotMatchOtherPath() {
 		ServerWebExchangeMatcher matcher = EndpointRequest.to("foo");
 		assertMatcher(matcher).doesNotMatch("/actuator/bar");
+	}
+
+	@Test
+	void toEndpointIdWhenEndpointIsNotExposedShouldNotMatchNullPath() {
+		ServerWebExchangeMatcher matcher = EndpointRequest.to("baz");
+		assertMatcher(matcher, "").doesNotMatch("/null");
+		assertMatcher(matcher, "").doesNotMatch("/null/foo");
+		assertMatcher(matcher).doesNotMatch("/actuator/null");
+		assertMatcher(matcher).doesNotMatch("/actuator/foo");
 	}
 
 	@Test

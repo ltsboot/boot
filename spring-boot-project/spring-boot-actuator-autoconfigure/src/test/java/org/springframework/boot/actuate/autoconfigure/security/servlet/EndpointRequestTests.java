@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -117,6 +118,16 @@ class EndpointRequestTests {
 		RequestMatcher matcher = EndpointRequest.to("foo");
 		assertMatcher(matcher).doesNotMatch("/actuator/bar");
 		assertMatcher(matcher).doesNotMatch("/actuator");
+	}
+
+	@Test
+	void toEndpointIdWhenEndpointIsNotExposedShouldNotCreateNullPathMatcher() {
+		RequestMatcher matcher = EndpointRequest.to("baz");
+		RequestMatcherAssert assertMatcher = assertMatcher(matcher, mockPathMappedEndpoints("/actuator"),
+				(pattern) -> (request) -> pattern.contains("null"));
+		assertMatcher.doesNotMatch("/null");
+		assertMatcher.doesNotMatch("/actuator/null");
+		assertMatcher.doesNotMatch("/actuator/foo");
 	}
 
 	@Test
