@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -197,6 +198,17 @@ class CloudFoundryMvcWebEndpointIntegrationTests {
 					.doesNotExist()
 					.jsonPath("_links.test-part")
 					.doesNotExist());
+	}
+
+	@Test
+	void unknownEndpointsAreForbidden() {
+		load(TestEndpointConfiguration.class,
+				(client) -> client.get()
+					.uri("/cfApplication/unknown")
+					.accept(MediaType.APPLICATION_JSON)
+					.exchange()
+					.expectStatus()
+					.isForbidden());
 	}
 
 	private void load(Class<?> configuration, Consumer<WebTestClient> clientConsumer) {
