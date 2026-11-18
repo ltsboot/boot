@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,7 @@
 
 package org.springframework.boot.autoconfigure.jms.artemis;
 
+import java.io.File;
 import java.util.List;
 import java.util.Map;
 
@@ -25,6 +27,8 @@ import org.apache.activemq.artemis.core.config.CoreAddressConfiguration;
 import org.apache.activemq.artemis.core.server.JournalType;
 import org.apache.activemq.artemis.core.settings.impl.AddressSettings;
 import org.junit.jupiter.api.Test;
+
+import org.springframework.boot.system.ApplicationTemp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -44,6 +48,28 @@ class ArtemisEmbeddedConfigurationFactoryTests {
 		Configuration configuration = new ArtemisEmbeddedConfigurationFactory(properties).createConfiguration();
 		assertThat(configuration.getJournalDirectory()).startsWith(System.getProperty("java.io.tmpdir"))
 			.endsWith("/journal");
+	}
+
+	@Test
+	void defaultDataDirIsInApplicationTemp() {
+		ArtemisProperties properties = new ArtemisProperties();
+		properties.getEmbedded().setPersistent(true);
+		Configuration configuration = new ArtemisEmbeddedConfigurationFactory(properties).createConfiguration();
+		String expected = new ApplicationTemp().getDir("artemis-data").getAbsolutePath();
+		assertThat(configuration.getJournalDirectory()).isEqualTo(expected + "/journal");
+		assertThat(configuration.getBindingsDirectory()).isEqualTo(expected + "/bindings");
+		assertThat(configuration.getJournalDirectory()).isNotEqualTo(
+				new File(System.getProperty("java.io.tmpdir"), "artemis-data").getAbsolutePath() + "/journal");
+	}
+
+	@Test
+	void customDataDirIsUnchanged() {
+		ArtemisProperties properties = new ArtemisProperties();
+		properties.getEmbedded().setPersistent(true);
+		properties.getEmbedded().setDataDirectory("/custom/artemis");
+		Configuration configuration = new ArtemisEmbeddedConfigurationFactory(properties).createConfiguration();
+		assertThat(configuration.getJournalDirectory()).isEqualTo("/custom/artemis/journal");
+		assertThat(configuration.getBindingsDirectory()).isEqualTo("/custom/artemis/bindings");
 	}
 
 	@Test
