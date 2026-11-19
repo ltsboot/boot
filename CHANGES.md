@@ -53,3 +53,22 @@ Behaviour changes (CVE-2026-40973): `ApplicationTemp.getDir()` / `getDir(String)
 Migration note (CVE-2026-40973): if the application fails at startup with `IllegalStateException` about the application temp directory (wrong permissions, owner or a symlink at `<java.io.tmpdir>/<hash>`), delete that directory or set `server.servlet.session.store-dir` to an owner-only directory. Directories created by Boot 2.7.x are already `rwx------` and are not affected; typical triggers are a changed uid on a persistent `/tmp` (containers, sudo) or two OS users running the same app on one host.
 
 Behaviour changes (CVE-2026-41001): the default data directory of the embedded Artemis broker (used when `spring.artemis.embedded.data-directory` is not set) moves from `<java.io.tmpdir>/artemis-data` to `<ApplicationTemp dir>/artemis-data` (`<java.io.tmpdir>/<hash>/artemis-data`, owner-only). Persistent embedded Artemis data (`spring.artemis.embedded.persistent=true`) in the old location is NOT migrated; set `spring.artemis.embedded.data-directory` explicitly or move the data manually. Ordering: this change depends on CVE-2026-40973 (ApplicationTemp hardening) and must be merged after it.
+
+### Managed dependency upgrades (T-REL-1, ADR-008)
+
+| Managed dependency | 2.7.18 | 2.7.18.1 | Reason |
+|---|---|---|---|
+| Spring Framework (`springFrameworkVersion` property and BOM) | 5.3.31 | 5.3.39.1 | ADR-003 (8 advisories fixed); 5.3.31 was also hardcoded for Gradle consumers (T-7.3 finding) |
+| Spring Security (BOM) | 5.7.11 | 5.7.14.1 | ADR-003 (4 advisories fixed/partial); same hardcoding issue |
+| Reactor BOM | 2020.0.38 | 2020.0.47 | ADR-003 (pairs with Framework 5.3.39) |
+| Netty BOM | 4.1.101.Final | 4.1.141.Final | Required companion bump: reactor-netty 1.0.48 (managed by Reactor 2020.0.47) and Framework 5.3.39 are built against netty 4.1.112+; with 4.1.101 every WebClient/WebSocket connection fails at TCP connect (`StacklessClosedChannelException` from `TransportConnector.doConnect`). 4.1.141.Final also carries the netty CVE fixes (ADR-004) |
+
+Behaviour notes:
+
+- Consuming applications now resolve Spring Framework 5.3.39.1, Spring Security 5.7.14.1, Reactor 2020.0.47
+  (reactor-netty 1.0.48) and Netty 4.1.141.Final from the Boot BOM alone; the lts-bom override (T-4.3) is not
+  required for these.
+- **Known external incompatibility (ADR-008 §3):** applications using Thymeleaf cannot run with the fork yet.
+  Thymeleaf's `VersionUtils.parseVersion` (all versions, incl. 3.0.15 and 3.1.7; upstream archived) rejects the
+  4-part versions 5.3.39.1/5.7.14.1 and `SpringTemplateEngine` fails to initialize
+  (`ExceptionInInitializerError`). Decision on a targeted thymeleaf fork is pending (human gate).
