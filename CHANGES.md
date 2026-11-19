@@ -4,6 +4,8 @@
 
 All files changed relative to the base tag are listed here.
 
+### Changed files
+
 | File | Change | CVE/Issue |
 |---|---|---|
 | spring-boot-project/spring-boot-tools/spring-boot-loader/src/main/java/org/springframework/boot/loader/jar/JarEntriesStream.java | New (upstream-identical, Java 8 adapted): iterates the signed-jar stream and verifies each entry's content matches the central-directory entry | CVE-2024-38807 |
@@ -11,45 +13,40 @@ All files changed relative to the base tag are listed here.
 | spring-boot-project/spring-boot-tools/spring-boot-loader/src/main/java/org/springframework/boot/loader/jar/ZipInflaterInputStream.java | Constructor accepting a shared `Inflater` (not ended on close) | CVE-2024-38807 |
 | spring-boot-project/spring-boot-tools/spring-boot-loader/src/test/java/org/springframework/boot/loader/jar/JarFileTests.java | Regression test `mismatchedStreamEntriesThrowsException` | CVE-2024-38807 |
 | spring-boot-project/spring-boot-tools/spring-boot-loader/src/test/resources/jars/mismatch.jar | Upstream test jar (Apache-2.0) with mismatching signed/unsigned content | CVE-2024-38807 |
-
-### Behaviour changes
-
-- CVE-2024-38807: `JarEntry.getCodeSigners()`/`getCertificates()` on loader jar entries throw `IllegalStateException` ("Content mismatch when reading security info ...") if the signed stream content differs from the entry content.
 | spring-boot-project/spring-boot-actuator-autoconfigure/src/main/java/org/springframework/boot/actuate/autoconfigure/security/servlet/EndpointRequest.java | `EndpointRequest.to(...)` ignores endpoints without a mapped path, returns an empty matcher when no matchers remain, rejects null path parts | CVE-2025-22235 |
 | spring-boot-project/spring-boot-actuator-autoconfigure/src/main/java/org/springframework/boot/actuate/autoconfigure/security/reactive/EndpointRequest.java | Same fix for the reactive matcher (null paths filtered, empty matcher fallback) | CVE-2025-22235 |
 | spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/security/servlet/EndpointRequestTests.java | Regression test for non-exposed endpoint | CVE-2025-22235 |
 | spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/security/reactive/EndpointRequestTests.java | Regression test for non-exposed endpoint | CVE-2025-22235 |
-
-### Behaviour changes
-
-- CVE-2025-22235: `EndpointRequest.to(...)` for a disabled or non-exposed endpoint no longer produces a `null/**` matcher; it matches nothing.
 | spring-boot-project/spring-boot-actuator/src/main/java/org/springframework/boot/actuate/endpoint/web/servlet/AbstractWebMvcEndpointHandlerMapping.java | add protected registerCatchAllMapping(HttpStatus) + CatchAllHandler | CVE-2026-22733 |
 | spring-boot-project/spring-boot-actuator/src/main/java/org/springframework/boot/actuate/endpoint/web/reactive/AbstractWebFluxEndpointHandlerMapping.java | add protected registerCatchAllMapping(HttpStatus) + CatchAllHandler | CVE-2026-22733 |
 | spring-boot-project/spring-boot-actuator-autoconfigure/src/main/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/servlet/CloudFoundryWebEndpointServletHandlerMapping.java | register catch-all 403 mapping in initHandlerMethods | CVE-2026-22733 |
 | spring-boot-project/spring-boot-actuator-autoconfigure/src/main/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/reactive/CloudFoundryWebFluxEndpointHandlerMapping.java | register catch-all 403 mapping in initHandlerMethods | CVE-2026-22733 |
 | spring-boot-project/spring-boot-actuator-autoconfigure/src/main/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/servlet/CloudFoundryActuatorAutoConfiguration.java | ignore all of BASE_PATH/** in WebSecurityCustomizer | CVE-2026-22733 |
 | spring-boot-project/spring-boot-actuator-autoconfigure/src/main/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/reactive/ReactiveCloudFoundryActuatorAutoConfiguration.java | ignore all of BASE_PATH/** in WebFilterChain post-processor | CVE-2026-22733 |
-| spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/reactive/CloudFoundryWebFluxEndpointIntegrationTests.java
-spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/reactive/ReactiveCloudFoundryActuatorAutoConfigurationTests.java
-spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/servlet/CloudFoundryActuatorAutoConfigurationTests.java
-spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/servlet/CloudFoundryMvcWebEndpointIntegrationTests.java | Regression test / updated expectations for the Cloud Foundry catch-all | CVE-2026-22733 |
-
-Behaviour changes (CVE-2026-22733): on Cloud Foundry, any unknown path under `/cloudfoundryapplication/**` now returns HTTP 403 and is no longer delegated to other handler mappings or Spring Security chains.
+| spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/reactive/CloudFoundryWebFluxEndpointIntegrationTests.java, spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/reactive/ReactiveCloudFoundryActuatorAutoConfigurationTests.java, spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/servlet/CloudFoundryActuatorAutoConfigurationTests.java, spring-boot-project/spring-boot-actuator-autoconfigure/src/test/java/org/springframework/boot/actuate/autoconfigure/cloudfoundry/servlet/CloudFoundryMvcWebEndpointIntegrationTests.java | Regression test / updated expectations for the Cloud Foundry catch-all | CVE-2026-22733 |
 | spring-boot-project/spring-boot-devtools/src/main/java/org/springframework/boot/devtools/remote/server/HttpHeaderAccessManager.java | Compare the remote DevTools secret in constant time (`MessageDigest.isEqual` on UTF-8 bytes), null-safe | CVE-2026-40972 |
 | spring-boot-project/spring-boot-devtools/src/test/java/org/springframework/boot/devtools/remote/server/HttpHeaderAccessManagerTests.java | Regression tests for secret comparison | CVE-2026-40972 |
-
-### Behaviour changes
-
-- CVE-2026-40972: the remote DevTools secret is now compared in constant time. Matching semantics are unchanged.
-  Remote DevTools (`spring.devtools.remote.secret`) must never be enabled in production: it allows uploading and
-  executing code in the remote application, and the secret is its only protection.
 | spring-boot-project/spring-boot/src/main/java/org/springframework/boot/system/ApplicationTemp.java | Verify an existing application temp directory is a real directory (no symlink), has owner-only permissions (POSIX) and is owned by the current user | CVE-2026-40973 |
 | spring-boot-project/spring-boot/src/test/java/org/springframework/boot/system/ApplicationTempTests.java | Regression tests for wrong permissions and symlink at the temp directory location | CVE-2026-40973 |
 | spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/jms/artemis/ArtemisEmbeddedConfigurationFactory.java | Default embedded Artemis data directory is `new ApplicationTemp().getDir("artemis-data")` instead of the predictable `<java.io.tmpdir>/artemis-data` | CVE-2026-41001 |
 | spring-boot-project/spring-boot-autoconfigure/src/test/java/org/springframework/boot/autoconfigure/jms/artemis/ArtemisEmbeddedConfigurationFactoryTests.java | Regression tests: default data directory under ApplicationTemp; explicit `spring.artemis.embedded.data-directory` unchanged | CVE-2026-41001 |
 
-Behaviour changes (CVE-2026-40973): `ApplicationTemp.getDir()` / `getDir(String)` now throw `IllegalStateException` when the directory already exists with permissions other than `rwx------`, is not owned by the current user, or is a symlink/non-directory. Existing 0755 directories left by older versions must be removed or fixed.
+### Behaviour changes
+
+- **CVE-2024-38807**: `JarEntry.getCodeSigners()`/`getCertificates()` on loader jar entries throw `IllegalStateException` ("Content mismatch when reading security info ...") if the signed stream content differs from the entry content.
+
+- **CVE-2025-22235**: `EndpointRequest.to(...)` for a disabled or non-exposed endpoint no longer produces a `null/**` matcher; it matches nothing.
+
+- **CVE-2026-22733**: on Cloud Foundry, any unknown path under `/cloudfoundryapplication/**` now returns HTTP 403 and is no longer delegated to other handler mappings or Spring Security chains.
+
+- **CVE-2026-40972**: the remote DevTools secret is now compared in constant time. Matching semantics are unchanged.
+  Remote DevTools (`spring.devtools.remote.secret`) must never be enabled in production: it allows uploading and
+  executing code in the remote application, and the secret is its only protection.
+
+- **CVE-2026-40973**: `ApplicationTemp.getDir()` / `getDir(String)` now throw `IllegalStateException` when the directory already exists with permissions other than `rwx------`, is not owned by the current user, or is a symlink/non-directory. Existing 0755 directories left by older versions must be removed or fixed.
+
+- **CVE-2026-41001**: the default data directory of the embedded Artemis broker (used when `spring.artemis.embedded.data-directory` is not set) moves from `<java.io.tmpdir>/artemis-data` to `<ApplicationTemp dir>/artemis-data` (`<java.io.tmpdir>/<hash>/artemis-data`, owner-only). Persistent embedded Artemis data (`spring.artemis.embedded.persistent=true`) in the old location is NOT migrated; set `spring.artemis.embedded.data-directory` explicitly or move the data manually. Ordering: this change depends on CVE-2026-40973 (ApplicationTemp hardening) and must be merged after it.
+
+### Other notes
 
 Migration note (CVE-2026-40973): if the application fails at startup with `IllegalStateException` about the application temp directory (wrong permissions, owner or a symlink at `<java.io.tmpdir>/<hash>`), delete that directory or set `server.servlet.session.store-dir` to an owner-only directory. Directories created by Boot 2.7.x are already `rwx------` and are not affected; typical triggers are a changed uid on a persistent `/tmp` (containers, sudo) or two OS users running the same app on one host.
-
-Behaviour changes (CVE-2026-41001): the default data directory of the embedded Artemis broker (used when `spring.artemis.embedded.data-directory` is not set) moves from `<java.io.tmpdir>/artemis-data` to `<ApplicationTemp dir>/artemis-data` (`<java.io.tmpdir>/<hash>/artemis-data`, owner-only). Persistent embedded Artemis data (`spring.artemis.embedded.persistent=true`) in the old location is NOT migrated; set `spring.artemis.embedded.data-directory` explicitly or move the data manually. Ordering: this change depends on CVE-2026-40973 (ApplicationTemp hardening) and must be merged after it.
