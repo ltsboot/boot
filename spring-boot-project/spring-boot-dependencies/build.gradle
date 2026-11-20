@@ -1387,7 +1387,7 @@ bom {
 			]
 		}
 	}
-	library("Netty", "4.1.101.Final") {
+	library("Netty", "4.1.141.Final") {
 		group("io.netty") {
 			imports = [
 				"netty-bom"
@@ -1480,7 +1480,7 @@ bom {
 			]
 		}
 	}
-	library("Reactor Bom", "2020.0.38") {
+	library("Reactor Bom", "2020.0.47") {
 		considerSnapshots()
 		calendarName = "Reactor"
 		group("io.projectreactor") {
@@ -1845,7 +1845,7 @@ bom {
 			]
 		}
 	}
-	library("Spring Security", "5.7.11") {
+	library("Spring Security", "5.7.14.1") {
 		considerSnapshots()
 		prohibit {
 			versionRange "[6.0.0-M1,)"
