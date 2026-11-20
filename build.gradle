@@ -32,6 +32,11 @@ allprojects {
 
 	repositories {
 		mavenCentral()
+		// ltsboot: fork portfolio artifacts (X.Y.Z.N) are published to the local Maven repository
+		// first (build order: framework -> security -> boot) and do not exist on Maven Central.
+		// Kept LAST so public artifacts keep their Gradle module metadata from Central; fork-only
+		// artifacts fall through to the local repository. See ADR-008 in the ltsboot workspace.
+		mavenLocal()
 		if (version.contains('-')) {
 			maven { url "https://repo.spring.io/milestone" }
 		}

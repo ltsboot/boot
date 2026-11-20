@@ -7,6 +7,12 @@ plugins {
 repositories {
 	mavenCentral()
 	gradlePluginPortal()
+	// ltsboot: the fork BOM (spring-framework-bom X.Y.Z.N) is not on Maven Central; it is resolved
+	// from the local Maven repository, where the portfolio builds (framework, security) are
+	// published first. Kept LAST so that public artifacts keep resolving with their Gradle module
+	// metadata from Central (a POM-only copy in the local repository would lose version
+	// constraints, e.g. junit-platform-launcher from junit-jupiter). See ADR-008 in the ltsboot workspace.
+	mavenLocal()
 }
 
 sourceCompatibility = 1.8
