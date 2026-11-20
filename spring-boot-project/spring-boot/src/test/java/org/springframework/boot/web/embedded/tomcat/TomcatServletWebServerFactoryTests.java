@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +19,8 @@ package org.springframework.boot.web.embedded.tomcat;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.net.SocketException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
@@ -48,6 +51,7 @@ import org.apache.catalina.LifecycleState;
 import org.apache.catalina.Service;
 import org.apache.catalina.SessionIdGenerator;
 import org.apache.catalina.Valve;
+import org.apache.catalina.WebResourceSet;
 import org.apache.catalina.connector.Connector;
 import org.apache.catalina.core.AprLifecycleListener;
 import org.apache.catalina.core.StandardContext;
@@ -55,6 +59,7 @@ import org.apache.catalina.core.StandardWrapper;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.catalina.util.CharsetMapper;
 import org.apache.catalina.valves.RemoteIpValve;
+import org.apache.catalina.webresources.DirResourceSet;
 import org.apache.coyote.ProtocolHandler;
 import org.apache.coyote.http11.AbstractHttp11Protocol;
 import org.apache.http.HttpResponse;
@@ -687,6 +692,27 @@ class TomcatServletWebServerFactoryTests extends AbstractServletWebServerFactory
 	protected void handleExceptionCausedByBlockedPortOnSecondaryConnector(RuntimeException ex, int blockedPort) {
 		assertThat(ex).isInstanceOf(ConnectorStartFailedException.class);
 		assertThat(((ConnectorStartFailedException) ex).getPort()).isEqualTo(blockedPort);
+	}
+
+	@Test
+	void loaderHidingWebResourceSetExposesAllowLinking() throws Exception {
+		// ltsboot (T-4.5.1): WebResourceSet.getAllowLinking/setAllowLinking exist only on
+		// Tomcat
+		// 9.0.105+; the wrapper must expose them on every Tomcat line, otherwise 9.0.105+
+		// runtimes
+		// throw AbstractMethodError as soon as anything calls them on the main resource
+		// set.
+		Class<?> wrapperClass = Class.forName(
+				"org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory$LoaderHidingWebResourceSet");
+		Constructor<?> constructor = wrapperClass.getDeclaredConstructor(WebResourceSet.class);
+		constructor.setAccessible(true);
+		Object wrapper = constructor.newInstance(new DirResourceSet());
+		Method setAllowLinking = wrapperClass.getMethod("setAllowLinking", boolean.class);
+		Method getAllowLinking = wrapperClass.getMethod("getAllowLinking");
+		setAllowLinking.invoke(wrapper, true);
+		assertThat(getAllowLinking.invoke(wrapper)).isEqualTo(true);
+		setAllowLinking.invoke(wrapper, false);
+		assertThat(getAllowLinking.invoke(wrapper)).isEqualTo(false);
 	}
 
 }

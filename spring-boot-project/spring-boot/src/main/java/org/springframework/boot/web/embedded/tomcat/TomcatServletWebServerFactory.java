@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -839,14 +840,64 @@ public class TomcatServletWebServerFactory extends AbstractServletWebServerFacto
 
 		private final Method initInternal;
 
+		private final Method getAllowLinking;
+
+		private final Method setAllowLinking;
+
+		private volatile boolean allowLinking;
+
 		private LoaderHidingWebResourceSet(WebResourceSet delegate) {
 			this.delegate = delegate;
 			try {
 				this.initInternal = LifecycleBase.class.getDeclaredMethod("initInternal");
 				this.initInternal.setAccessible(true);
+				// ltsboot (T-4.5.1): WebResourceSet.getAllowLinking/setAllowLinking exist
+				// only on Tomcat
+				// 9.0.105+; this module compiles against 9.0.83, so the delegate calls
+				// are reflective.
+				this.getAllowLinking = findMethod(delegate, "getAllowLinking");
+				this.setAllowLinking = findMethod(delegate, "setAllowLinking", boolean.class);
 			}
 			catch (Exception ex) {
 				throw new IllegalStateException(ex);
+			}
+		}
+
+		private static Method findMethod(Object target, String name, Class<?>... parameterTypes) {
+			try {
+				return target.getClass().getMethod(name, parameterTypes);
+			}
+			catch (NoSuchMethodException ex) {
+				return null;
+			}
+		}
+
+		// ltsboot (T-4.5.1): no @Override — the method does not exist on the Tomcat line
+		// this module
+		// compiles against; on 9.0.105+ runtimes it implements the new WebResourceSet
+		// contract, otherwise
+		// Tomcat would throw AbstractMethodError when calling it on this resource set.
+		public boolean getAllowLinking() {
+			if (this.getAllowLinking != null) {
+				try {
+					return (Boolean) this.getAllowLinking.invoke(this.delegate);
+				}
+				catch (ReflectiveOperationException ex) {
+					throw new IllegalStateException(ex);
+				}
+			}
+			return this.allowLinking;
+		}
+
+		public void setAllowLinking(boolean allowLinking) {
+			this.allowLinking = allowLinking;
+			if (this.setAllowLinking != null) {
+				try {
+					this.setAllowLinking.invoke(this.delegate, allowLinking);
+				}
+				catch (ReflectiveOperationException ex) {
+					throw new IllegalStateException(ex);
+				}
 			}
 		}
 
