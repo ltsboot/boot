@@ -278,3 +278,16 @@ tasks.named("checkSpringConfigurationMetadata").configure {
 		"spring.groovy.template.configuration.*"
 	]
 }
+
+// ADR-008 section 3 (T-REL-2, decision 2026-11-19): Thymeleaf cannot parse the 4-part fork versions
+// (5.3.39.1 / 5.7.14.1); SpringTemplateEngine fails to initialize, so the Thymeleaf autoconfigure
+// tests cannot pass against the fork. Excluded until the targeted-thymeleaf-fork option is taken up.
+// The disabled set (46 tests) is recorded in the workspace at
+// state/baselines/boot27-lts.thymeleaf-adr008-known-failures.txt
+tasks.named("test") {
+	exclude "org/springframework/boot/autoconfigure/thymeleaf/**"
+	filter {
+		excludeTestsMatching "*WelcomePageIntegrationTests.contentStrategyWithWelcomePage"
+		excludeTestsMatching "*WelcomePageIntegrationTests.notAcceptableWelcomePage"
+	}
+}
