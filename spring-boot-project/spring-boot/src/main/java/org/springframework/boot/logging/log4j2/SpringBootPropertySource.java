@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,7 @@
 
 package org.springframework.boot.logging.log4j2;
 
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
 
@@ -59,6 +61,16 @@ public class SpringBootPropertySource implements PropertySource {
 	@Override
 	public boolean containsProperty(String key) {
 		return this.properties.containsKey(key);
+	}
+
+	/**
+	 * Return the names of the properties of this source. Overrides the default method
+	 * that Log4j2 2.18+ added to {@link PropertySource}; deliberately not annotated with
+	 * {@code @Override} so that the class still compiles against older Log4j2 versions.
+	 * @return the property names
+	 */
+	public Collection<String> getPropertyNames() {
+		return this.properties.keySet();
 	}
 
 }
