@@ -39,6 +39,9 @@ All files changed relative to the base tag are listed here.
 | build.gradle | `allprojects` `repositories` gains `mavenLocal()` (kept last): the fork's compile classpath resolves the fork portfolio (`X.Y.Z.N`), which exists only in the local Maven repository at build time | ADR-008 |
 | spring-boot-project/spring-boot/src/main/java/org/springframework/boot/system/ApplicationPid.java | `write(File)` no longer follows symlinks: `Files.write(path, bytes, TRUNCATE_EXISTING, CREATE, NOFOLLOW_LINKS)` instead of `FileWriter`; existence and permission checks use `NOFOLLOW_LINKS` | CVE-2026-40977 |
 | spring-boot-project/spring-boot/src/test/java/org/springframework/boot/system/ApplicationPidTests.java | Regression tests: symlink (dangling and existing target) at the PID file location is not followed; overwrite of an existing PID file | CVE-2026-40977 |
+| spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/cassandra/CassandraAutoConfiguration.java | With `spring.data.cassandra.ssl=true`, uses `new ProgrammaticSslEngineFactory(SSLContext.getDefault(), null, properties.isSslHostnameVerification())` instead of `withSslContext(...)` (which disabled hostname validation) | CVE-2026-40974 |
+| spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/cassandra/CassandraProperties.java | New `spring.data.cassandra.ssl-hostname-verification` (default `true`), see ADR-011 | CVE-2026-40974 |
+| spring-boot-project/spring-boot-autoconfigure/src/test/java/org/springframework/boot/autoconfigure/cassandra/CassandraAutoConfigurationTests.java | Regression tests: hostname validation on by default with SSL, opt-out honoured, no SSL factory without SSL | CVE-2026-40974 |
 
 ### Behaviour changes
 
@@ -58,6 +61,7 @@ All files changed relative to the base tag are listed here.
 
 - **CVE-2026-40975**: `RandomValuePropertySource` (`${random.*}`) now draws from `SecureRandom` instead of `java.util.Random`. Output formats and ranges are unchanged; generation may be marginally slower and cannot be seeded. `${random.uuid}` already used `UUID.randomUUID()` (secure).
 - **CVE-2026-40977**: `ApplicationPid.write(File)` (used by `ApplicationPidFileWriter`) now throws an `IOException` (`FileSystemException`) when the PID file path is a symbolic link, instead of writing through it; the link and its target are left untouched. Regular files are overwritten as before.
+- **CVE-2026-40974**: with `spring.data.cassandra.ssl=true`, the Cassandra driver now verifies the server host name against its certificate (previously only the chain was validated). Servers whose certificate does not match the contact point (self-signed, missing SAN, IP contact points without IP SAN) fail the TLS handshake. Fix the certificate, or opt out with the new property `spring.data.cassandra.ssl-hostname-verification=false` (restores the vulnerable behaviour). See ADR-011.
 
 ### Other notes
 
