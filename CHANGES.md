@@ -37,6 +37,8 @@ All files changed relative to the base tag are listed here.
 | spring-boot-project/spring-boot-autoconfigure/build.gradle | Test task excludes the Thymeleaf autoconfigure tests (2 classes, 44 tests) and `WelcomePageIntegrationTests` (9 tests, 2 of which fail at `SpringTemplateEngine` initialization): Thymeleaf cannot parse the 4-part fork versions. External incompatibility, documented in ADR-008 §3; re-enable with the thymeleaf-fork decision (T-REL-2) | ADR-008 |
 | buildSrc/build.gradle | `repositories` gains `mavenLocal()` (kept last): buildSrc imports `spring-framework-bom` `${springFrameworkVersion}` (= the fork version), which is not on Maven Central; the portfolio builds are published to the local Maven repository before Boot | ADR-008 |
 | build.gradle | `allprojects` `repositories` gains `mavenLocal()` (kept last): the fork's compile classpath resolves the fork portfolio (`X.Y.Z.N`), which exists only in the local Maven repository at build time | ADR-008 |
+| spring-boot-project/spring-boot/src/main/java/org/springframework/boot/system/ApplicationPid.java | `write(File)` no longer follows symlinks: `Files.write(path, bytes, TRUNCATE_EXISTING, CREATE, NOFOLLOW_LINKS)` instead of `FileWriter`; existence and permission checks use `NOFOLLOW_LINKS` | CVE-2026-40977 |
+| spring-boot-project/spring-boot/src/test/java/org/springframework/boot/system/ApplicationPidTests.java | Regression tests: symlink (dangling and existing target) at the PID file location is not followed; overwrite of an existing PID file | CVE-2026-40977 |
 
 ### Behaviour changes
 
@@ -55,6 +57,7 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-41001**: the default data directory of the embedded Artemis broker (used when `spring.artemis.embedded.data-directory` is not set) moves from `<java.io.tmpdir>/artemis-data` to `<ApplicationTemp dir>/artemis-data` (`<java.io.tmpdir>/<hash>/artemis-data`, owner-only). Persistent embedded Artemis data (`spring.artemis.embedded.persistent=true`) in the old location is NOT migrated; set `spring.artemis.embedded.data-directory` explicitly or move the data manually. Ordering: this change depends on CVE-2026-40973 (ApplicationTemp hardening) and must be merged after it.
 
 - **CVE-2026-40975**: `RandomValuePropertySource` (`${random.*}`) now draws from `SecureRandom` instead of `java.util.Random`. Output formats and ranges are unchanged; generation may be marginally slower and cannot be seeded. `${random.uuid}` already used `UUID.randomUUID()` (secure).
+- **CVE-2026-40977**: `ApplicationPid.write(File)` (used by `ApplicationPidFileWriter`) now throws an `IOException` (`FileSystemException`) when the PID file path is a symbolic link, instead of writing through it; the link and its target are left untouched. Regular files are overwritten as before.
 
 ### Other notes
 
