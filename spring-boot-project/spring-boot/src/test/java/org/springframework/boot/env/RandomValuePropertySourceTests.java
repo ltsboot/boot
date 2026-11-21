@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,7 @@
 
 package org.springframework.boot.env;
 
+import java.security.SecureRandom;
 import java.util.Collections;
 import java.util.Random;
 import java.util.UUID;
@@ -50,6 +52,17 @@ class RandomValuePropertySourceTests {
 	@Test
 	void getPropertyWhenStringReturnsValue() {
 		assertThat(this.source.getProperty("random.string")).isNotNull();
+	}
+
+	@Test
+	void getPropertyWhenStringReturnsHexValue() {
+		assertThat(this.source.getProperty("random.string")).isNotNull().asString().containsPattern("^[0-9a-f]{32}$");
+	}
+
+	@Test
+	void sourceIsCryptographicallyStrongRandom() {
+		assertThat(this.source.getSource()).isInstanceOf(SecureRandom.class);
+		assertThat(new RandomValuePropertySource("custom").getSource()).isInstanceOf(SecureRandom.class);
 	}
 
 	@Test
