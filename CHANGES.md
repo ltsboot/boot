@@ -35,6 +35,9 @@ All files changed relative to the base tag are listed here.
 | spring-boot-project/spring-boot-autoconfigure/build.gradle | Test task excludes the Thymeleaf autoconfigure tests (2 classes, 44 tests) and `WelcomePageIntegrationTests` (9 tests, 2 of which fail at `SpringTemplateEngine` initialization): Thymeleaf cannot parse the 4-part fork versions. External incompatibility, documented in ADR-008 §3; re-enable with the thymeleaf-fork decision (T-REL-2) | ADR-008 |
 | buildSrc/build.gradle | `repositories` gains `mavenLocal()` (kept last): buildSrc imports `spring-framework-bom` `${springFrameworkVersion}` (= the fork version), which is not on Maven Central; the portfolio builds are published to the local Maven repository before Boot | ADR-008 |
 | build.gradle | `allprojects` `repositories` gains `mavenLocal()` (kept last): the fork's compile classpath resolves the fork portfolio (`X.Y.Z.N`), which exists only in the local Maven repository at build time | ADR-008 |
+| spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/cassandra/CassandraAutoConfiguration.java | With `spring.data.cassandra.ssl=true`, uses `new ProgrammaticSslEngineFactory(SSLContext.getDefault(), null, properties.isSslHostnameVerification())` instead of `withSslContext(...)` (which disabled hostname validation) | CVE-2026-40974 |
+| spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/cassandra/CassandraProperties.java | New `spring.data.cassandra.ssl-hostname-verification` (default `true`), see ADR-011 | CVE-2026-40974 |
+| spring-boot-project/spring-boot-autoconfigure/src/test/java/org/springframework/boot/autoconfigure/cassandra/CassandraAutoConfigurationTests.java | Regression tests: hostname validation on by default with SSL, opt-out honoured, no SSL factory without SSL | CVE-2026-40974 |
 
 ### Behaviour changes
 
@@ -51,6 +54,8 @@ All files changed relative to the base tag are listed here.
 - **CVE-2026-40973**: `ApplicationTemp.getDir()` / `getDir(String)` now throw `IllegalStateException` when the directory already exists with permissions other than `rwx------`, is not owned by the current user, or is a symlink/non-directory. Existing 0755 directories left by older versions must be removed or fixed.
 
 - **CVE-2026-41001**: the default data directory of the embedded Artemis broker (used when `spring.artemis.embedded.data-directory` is not set) moves from `<java.io.tmpdir>/artemis-data` to `<ApplicationTemp dir>/artemis-data` (`<java.io.tmpdir>/<hash>/artemis-data`, owner-only). Persistent embedded Artemis data (`spring.artemis.embedded.persistent=true`) in the old location is NOT migrated; set `spring.artemis.embedded.data-directory` explicitly or move the data manually. Ordering: this change depends on CVE-2026-40973 (ApplicationTemp hardening) and must be merged after it.
+
+- **CVE-2026-40974**: with `spring.data.cassandra.ssl=true`, the Cassandra driver now verifies the server host name against its certificate (previously only the chain was validated). Servers whose certificate does not match the contact point (self-signed, missing SAN, IP contact points without IP SAN) fail the TLS handshake. Fix the certificate, or opt out with the new property `spring.data.cassandra.ssl-hostname-verification=false` (restores the vulnerable behaviour). See ADR-011.
 
 ### Other notes
 
