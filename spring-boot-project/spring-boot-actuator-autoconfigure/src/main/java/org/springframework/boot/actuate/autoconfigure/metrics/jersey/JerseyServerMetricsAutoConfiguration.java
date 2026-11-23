@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,14 +19,22 @@ package org.springframework.boot.actuate.autoconfigure.metrics.jersey;
 
 import java.lang.annotation.Annotation;
 import java.lang.reflect.AnnotatedElement;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.binder.jersey.server.AnnotationFinder;
 import io.micrometer.core.instrument.binder.jersey.server.DefaultJerseyTagsProvider;
 import io.micrometer.core.instrument.binder.jersey.server.JerseyTagsProvider;
 import io.micrometer.core.instrument.binder.jersey.server.MetricsApplicationEventListener;
 import io.micrometer.core.instrument.config.MeterFilter;
 import org.glassfish.jersey.server.ResourceConfig;
+import org.glassfish.jersey.server.monitoring.RequestEvent;
 
 import org.springframework.boot.actuate.autoconfigure.metrics.MetricsAutoConfiguration;
 import org.springframework.boot.actuate.autoconfigure.metrics.MetricsProperties;
@@ -75,9 +84,10 @@ public class JerseyServerMetricsAutoConfiguration {
 	public ResourceConfigCustomizer jerseyServerMetricsResourceConfigCustomizer(MeterRegistry meterRegistry,
 			JerseyTagsProvider tagsProvider) {
 		Server server = this.properties.getWeb().getServer();
-		return (config) -> config.register(
-				new MetricsApplicationEventListener(meterRegistry, tagsProvider, server.getRequest().getMetricName(),
-						server.getRequest().getAutotime().isEnabled(), new AnnotationUtilsAnnotationFinder()));
+		JerseyTagsProvider standardMethodTagsProvider = new StandardHttpMethodJerseyTagsProvider(tagsProvider);
+		return (config) -> config.register(new MetricsApplicationEventListener(meterRegistry,
+				standardMethodTagsProvider, server.getRequest().getMetricName(),
+				server.getRequest().getAutotime().isEnabled(), new AnnotationUtilsAnnotationFinder()));
 	}
 
 	@Bean
@@ -98,6 +108,62 @@ public class JerseyServerMetricsAutoConfiguration {
 		@Override
 		public <A extends Annotation> A findAnnotation(AnnotatedElement annotatedElement, Class<A> annotationType) {
 			return AnnotationUtils.findAnnotation(annotatedElement, annotationType);
+		}
+
+	}
+
+	/**
+	 * A {@link JerseyTagsProvider} that replaces a non-standard {@code method} tag value
+	 * with {@code UNKNOWN} so that arbitrary request methods cannot create an unbounded
+	 * number of meters (CVE-2026-40984).
+	 */
+	private static final class StandardHttpMethodJerseyTagsProvider implements JerseyTagsProvider {
+
+		private static final Set<String> STANDARD_METHODS = Collections.unmodifiableSet(new HashSet<>(
+				Arrays.asList("GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH")));
+
+		private static final String METHOD_TAG = "method";
+
+		private static final Tag METHOD_UNKNOWN = Tag.of(METHOD_TAG, "UNKNOWN");
+
+		private final JerseyTagsProvider delegate;
+
+		private StandardHttpMethodJerseyTagsProvider(JerseyTagsProvider delegate) {
+			this.delegate = delegate;
+		}
+
+		@Override
+		public Iterable<Tag> httpRequestTags(RequestEvent event) {
+			return standardizeMethod(this.delegate.httpRequestTags(event));
+		}
+
+		@Override
+		public Iterable<Tag> httpLongRequestTags(RequestEvent event) {
+			return standardizeMethod(this.delegate.httpLongRequestTags(event));
+		}
+
+		private static Iterable<Tag> standardizeMethod(Iterable<Tag> tags) {
+			if (tags == null || !hasNonStandardMethod(tags)) {
+				return tags;
+			}
+			List<Tag> standardized = new ArrayList<>();
+			for (Tag tag : tags) {
+				standardized.add(isNonStandardMethod(tag) ? METHOD_UNKNOWN : tag);
+			}
+			return standardized;
+		}
+
+		private static boolean hasNonStandardMethod(Iterable<Tag> tags) {
+			for (Tag tag : tags) {
+				if (isNonStandardMethod(tag)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		private static boolean isNonStandardMethod(Tag tag) {
+			return METHOD_TAG.equals(tag.getKey()) && !STANDARD_METHODS.contains(tag.getValue());
 		}
 
 	}
