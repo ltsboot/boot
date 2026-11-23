@@ -98,6 +98,9 @@ The GraphQL WebSocket endpoint is off by default. To enable it:
 * For a WebFlux application, no additional dependency is required
 * For both, the configprop:spring.graphql.websocket.path[] application property must be set
 
+The WebSocket handshake only accepts same-origin requests by default.
+Cross-origin handshakes are rejected with HTTP 403 unless their origin is allowed by configprop:spring.graphql.cors.allowed-origins[] or configprop:spring.graphql.cors.allowed-origin-patterns[].
+
 Spring GraphQL provides a {spring-graphql-docs}#web-interception[Web Interception] model.
 This is quite useful for retrieving information from an HTTP request header and set it in the GraphQL context or fetching information from the same context and writing it to a response header.
 With Spring Boot, you can declare a `WebInterceptor` bean to have it registered with the web transport.

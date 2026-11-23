@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +17,9 @@
 
 package org.springframework.boot.autoconfigure.graphql.servlet;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -68,8 +71,11 @@ import org.springframework.web.servlet.function.RouterFunctions;
 import org.springframework.web.servlet.function.ServerRequest;
 import org.springframework.web.servlet.function.ServerResponse;
 import org.springframework.web.socket.WebSocketHandler;
+import org.springframework.web.socket.server.HandshakeInterceptor;
 import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
+import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
 import org.springframework.web.socket.server.support.WebSocketHandlerMapping;
+import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;
 
 /**
  * {@link EnableAutoConfiguration Auto-configuration} for enabling Spring GraphQL over
@@ -190,13 +196,24 @@ public class GraphQlWebMvcAutoConfiguration {
 		}
 
 		@Bean
-		public HandlerMapping graphQlWebSocketMapping(GraphQlWebSocketHandler handler, GraphQlProperties properties) {
+		public HandlerMapping graphQlWebSocketMapping(GraphQlWebSocketHandler handler, GraphQlProperties properties,
+				GraphQlCorsProperties corsProperties) {
 			String path = properties.getWebsocket().getPath();
 			logger.info(LogMessage.format("GraphQL endpoint WebSocket %s", path));
 			WebSocketHandlerMapping mapping = new WebSocketHandlerMapping();
 			mapping.setWebSocketUpgradeMatch(true);
-			mapping.setUrlMap(Collections.singletonMap(path,
-					handler.asWebSocketHttpRequestHandler(new DefaultHandshakeHandler())));
+			WebSocketHttpRequestHandler requestHandler = handler
+				.asWebSocketHttpRequestHandler(new DefaultHandshakeHandler());
+			// CVE-2026-41700: same-origin handshakes only, unless allowed by
+			// spring.graphql.cors.*
+			OriginHandshakeInterceptor originInterceptor = new OriginHandshakeInterceptor(
+					corsProperties.getAllowedOrigins());
+			originInterceptor.setAllowedOriginPatterns(corsProperties.getAllowedOriginPatterns());
+			List<HandshakeInterceptor> interceptors = new ArrayList<>();
+			interceptors.add(originInterceptor);
+			interceptors.addAll(requestHandler.getHandshakeInterceptors());
+			requestHandler.setHandshakeInterceptors(interceptors);
+			mapping.setUrlMap(Collections.singletonMap(path, requestHandler));
 			mapping.setOrder(2); // Ahead of HTTP endpoint ("routerFunctionMapping" bean)
 			return mapping;
 		}
