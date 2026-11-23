@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,6 +31,7 @@ import org.springframework.boot.autoconfigure.http.codec.CodecsAutoConfiguration
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.autoconfigure.web.reactive.HttpHandlerAutoConfiguration;
 import org.springframework.boot.autoconfigure.web.reactive.WebFluxAutoConfiguration;
+import org.springframework.boot.test.context.assertj.AssertableReactiveWebApplicationContext;
 import org.springframework.boot.test.context.runner.ReactiveWebApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,7 +44,10 @@ import org.springframework.graphql.server.webflux.GraphQlWebSocketHandler;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.HandlerMapping;
 import org.springframework.web.reactive.function.server.RouterFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -192,6 +197,67 @@ class GraphQlWebFluxAutoConfigurationTests {
 	void shouldConfigureWebSocketBeans() {
 		this.contextRunner.withPropertyValues("spring.graphql.websocket.path=/ws")
 			.run((context) -> assertThat(context).hasSingleBean(GraphQlWebSocketHandler.class));
+	}
+
+	@Test
+	void webSocketHandshakeShouldRejectCrossOriginRequestByDefault() {
+		this.contextRunner
+			.withPropertyValues("spring.graphql.websocket.path=/ws", "spring.graphql.cors.allowed-origins=")
+			.run((context) -> {
+				MockServerWebExchange exchange = webSocketHandshake("https://attacker.example");
+				Object handler = getWebSocketHandler(context, exchange);
+				assertThat(handler).isNotInstanceOf(GraphQlWebSocketHandler.class);
+				assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+			});
+	}
+
+	@Test
+	void webSocketHandshakeShouldAcceptSameOriginRequestByDefault() {
+		this.contextRunner
+			.withPropertyValues("spring.graphql.websocket.path=/ws", "spring.graphql.cors.allowed-origins=")
+			.run((context) -> {
+				MockServerWebExchange exchange = webSocketHandshake("http://localhost");
+				assertThat(getWebSocketHandler(context, exchange))
+					.isSameAs(context.getBean(GraphQlWebSocketHandler.class));
+				assertThat(exchange.getResponse().getStatusCode()).isNull();
+			});
+	}
+
+	@Test
+	void webSocketHandshakeShouldAcceptAllowedOrigin() {
+		this.contextRunner.withPropertyValues("spring.graphql.websocket.path=/ws").run((context) -> {
+			MockServerWebExchange exchange = webSocketHandshake("https://example.com");
+			assertThat(getWebSocketHandler(context, exchange)).isSameAs(context.getBean(GraphQlWebSocketHandler.class));
+			assertThat(exchange.getResponse().getStatusCode()).isNull();
+		});
+	}
+
+	@Test
+	void webSocketHandshakeShouldAcceptAllowedOriginPattern() {
+		this.contextRunner
+			.withPropertyValues("spring.graphql.websocket.path=/ws", "spring.graphql.cors.allowed-origins=",
+					"spring.graphql.cors.allowed-origin-patterns=https://*.example.org")
+			.run((context) -> {
+				MockServerWebExchange allowed = webSocketHandshake("https://app.example.org");
+				assertThat(getWebSocketHandler(context, allowed))
+					.isSameAs(context.getBean(GraphQlWebSocketHandler.class));
+				MockServerWebExchange rejected = webSocketHandshake("https://example.com");
+				assertThat(getWebSocketHandler(context, rejected)).isNotInstanceOf(GraphQlWebSocketHandler.class);
+				assertThat(rejected.getResponse().getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+			});
+	}
+
+	private MockServerWebExchange webSocketHandshake(String origin) {
+		return MockServerWebExchange.from(MockServerHttpRequest.get("http://localhost/ws")
+			.header(HttpHeaders.UPGRADE, "websocket")
+			.header(HttpHeaders.CONNECTION, "Upgrade")
+			.header(HttpHeaders.ORIGIN, origin));
+	}
+
+	private Object getWebSocketHandler(AssertableReactiveWebApplicationContext context,
+			MockServerWebExchange exchange) {
+		HandlerMapping mapping = context.getBean("graphQlWebSocketEndpoint", HandlerMapping.class);
+		return mapping.getHandler(exchange).block();
 	}
 
 	@Test

@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -167,12 +168,18 @@ public class GraphQlWebFluxAutoConfiguration {
 
 		@Bean
 		public HandlerMapping graphQlWebSocketEndpoint(GraphQlWebSocketHandler graphQlWebSocketHandler,
-				GraphQlProperties properties) {
+				GraphQlProperties properties, GraphQlCorsProperties corsProperties) {
 			String path = properties.getWebsocket().getPath();
 			logger.info(LogMessage.format("GraphQL endpoint WebSocket %s", path));
 			SimpleUrlHandlerMapping mapping = new SimpleUrlHandlerMapping();
 			mapping.setHandlerPredicate(new WebSocketUpgradeHandlerPredicate());
 			mapping.setUrlMap(Collections.singletonMap(path, graphQlWebSocketHandler));
+			// CVE-2026-41700: same-origin handshakes only, unless allowed by
+			// spring.graphql.cors.*
+			CorsConfiguration webSocketCorsConfiguration = new CorsConfiguration();
+			webSocketCorsConfiguration.setAllowedOrigins(corsProperties.getAllowedOrigins());
+			webSocketCorsConfiguration.setAllowedOriginPatterns(corsProperties.getAllowedOriginPatterns());
+			mapping.setCorsConfigurations(Collections.singletonMap(path, webSocketCorsConfiguration));
 			mapping.setOrder(-2); // Ahead of HTTP endpoint ("routerFunctionMapping" bean)
 			return mapping;
 		}

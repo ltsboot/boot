@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +17,7 @@
 
 package org.springframework.boot.autoconfigure.graphql.servlet;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import graphql.schema.idl.TypeRuntimeWiring;
@@ -29,6 +31,7 @@ import org.springframework.boot.autoconfigure.http.HttpMessageConvertersAutoConf
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
 import org.springframework.boot.autoconfigure.web.servlet.DispatcherServletAutoConfiguration;
 import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
+import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,11 +42,22 @@ import org.springframework.graphql.server.WebGraphQlInterceptor;
 import org.springframework.graphql.server.webmvc.GraphQlHttpHandler;
 import org.springframework.graphql.server.webmvc.GraphQlWebSocketHandler;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.http.server.ServletServerHttpRequest;
+import org.springframework.http.server.ServletServerHttpResponse;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.servlet.HandlerExecutionChain;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.function.RouterFunction;
+import org.springframework.web.socket.server.HandshakeInterceptor;
+import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
@@ -162,6 +176,65 @@ class GraphQlWebMvcAutoConfigurationTests {
 	void shouldConfigureWebSocketBeans() {
 		this.contextRunner.withPropertyValues("spring.graphql.websocket.path=/ws")
 			.run((context) -> assertThat(context).hasSingleBean(GraphQlWebSocketHandler.class));
+	}
+
+	@Test
+	void webSocketHandshakeShouldRejectCrossOriginRequestByDefault() {
+		this.contextRunner
+			.withPropertyValues("spring.graphql.websocket.path=/ws", "spring.graphql.cors.allowed-origins=")
+			.run((context) -> {
+				MockHttpServletResponse response = new MockHttpServletResponse();
+				assertThat(webSocketHandshake(context, "https://attacker.example", response)).isFalse();
+				assertThat(response.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
+			});
+	}
+
+	@Test
+	void webSocketHandshakeShouldAcceptSameOriginRequestByDefault() {
+		this.contextRunner
+			.withPropertyValues("spring.graphql.websocket.path=/ws", "spring.graphql.cors.allowed-origins=")
+			.run((context) -> assertThat(webSocketHandshake(context, "http://localhost", new MockHttpServletResponse()))
+				.isTrue());
+	}
+
+	@Test
+	void webSocketHandshakeShouldAcceptAllowedOrigin() {
+		this.contextRunner.withPropertyValues("spring.graphql.websocket.path=/ws")
+			.run((context) -> assertThat(
+					webSocketHandshake(context, "https://example.com", new MockHttpServletResponse()))
+				.isTrue());
+	}
+
+	@Test
+	void webSocketHandshakeShouldAcceptAllowedOriginPattern() {
+		this.contextRunner
+			.withPropertyValues("spring.graphql.websocket.path=/ws", "spring.graphql.cors.allowed-origins=",
+					"spring.graphql.cors.allowed-origin-patterns=https://*.example.org")
+			.run((context) -> {
+				assertThat(webSocketHandshake(context, "https://app.example.org", new MockHttpServletResponse()))
+					.isTrue();
+				assertThat(webSocketHandshake(context, "https://example.com", new MockHttpServletResponse())).isFalse();
+			});
+	}
+
+	private boolean webSocketHandshake(AssertableWebApplicationContext context, String origin,
+			MockHttpServletResponse servletResponse) throws Exception {
+		HandlerMapping mapping = context.getBean("graphQlWebSocketMapping", HandlerMapping.class);
+		MockHttpServletRequest servletRequest = new MockHttpServletRequest("GET", "/ws");
+		servletRequest.addHeader(HttpHeaders.UPGRADE, "websocket");
+		servletRequest.addHeader(HttpHeaders.CONNECTION, "Upgrade");
+		servletRequest.addHeader(HttpHeaders.ORIGIN, origin);
+		HandlerExecutionChain chain = mapping.getHandler(servletRequest);
+		assertThat(chain).isNotNull();
+		WebSocketHttpRequestHandler handler = (WebSocketHttpRequestHandler) chain.getHandler();
+		ServerHttpRequest request = new ServletServerHttpRequest(servletRequest);
+		ServerHttpResponse response = new ServletServerHttpResponse(servletResponse);
+		for (HandshakeInterceptor interceptor : handler.getHandshakeInterceptors()) {
+			if (!interceptor.beforeHandshake(request, response, handler.getWebSocketHandler(), new HashMap<>())) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	@Test
