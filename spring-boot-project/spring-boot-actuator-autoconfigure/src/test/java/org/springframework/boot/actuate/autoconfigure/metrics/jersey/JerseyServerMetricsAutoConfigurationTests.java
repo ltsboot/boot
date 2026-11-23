@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +17,12 @@
 
 package org.springframework.boot.actuate.autoconfigure.metrics.jersey;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Socket;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 
 import javax.ws.rs.GET;
 import javax.ws.rs.Path;
@@ -24,6 +30,7 @@ import javax.ws.rs.PathParam;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
+import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.binder.jersey.server.DefaultJerseyTagsProvider;
 import io.micrometer.core.instrument.binder.jersey.server.JerseyTagsProvider;
@@ -97,6 +104,32 @@ class JerseyServerMetricsAutoConfigurationTests {
 	}
 
 	@Test
+	void nonStandardHttpMethodsAreTaggedAsUnknown() {
+		this.webContextRunner.run((context) -> {
+			doRequest(context, "FOO123", "/unknown");
+			doRequest(context, "FOO456", "/unknown");
+			doRequest(context, "get", "/unknown");
+			MeterRegistry registry = context.getBean(MeterRegistry.class);
+			assertThat(registry.find("http.server.requests").timers()).hasSize(1);
+			Timer timer = registry.get("http.server.requests").tag("method", "UNKNOWN").timer();
+			assertThat(timer.count()).isEqualTo(3);
+		});
+	}
+
+	@Test
+	void nonStandardHttpMethodsAreTaggedAsUnknownWithCustomTagsProvider() {
+		this.webContextRunner.withUserConfiguration(MethodTaggingJerseyTagsProviderConfiguration.class)
+			.run((context) -> {
+				doRequest(context, "FOO123", "/unknown");
+				doRequest(context, "GET", "/users/3");
+				MeterRegistry registry = context.getBean(MeterRegistry.class);
+				assertThat(registry.get("http.server.requests").tag("method", "UNKNOWN").timer().count()).isEqualTo(1);
+				assertThat(registry.get("http.server.requests").tag("method", "GET").timer().count()).isEqualTo(1);
+				assertThat(registry.find("http.server.requests").tag("method", "FOO123").timer()).isNull();
+			});
+	}
+
+	@Test
 	void noHttpRequestsTimedWhenJerseyInstrumentationMissingFromClasspath() {
 		this.webContextRunner.withClassLoader(new FilteredClassLoader(MetricsApplicationEventListener.class))
 			.run((context) -> {
@@ -113,6 +146,24 @@ class JerseyServerMetricsAutoConfigurationTests {
 			.getPort();
 		RestTemplate restTemplate = new RestTemplate();
 		restTemplate.getForEntity(URI.create("http://localhost:" + port + "/users/3"), String.class);
+	}
+
+	private static void doRequest(AssertableWebApplicationContext context, String method, String path)
+			throws IOException {
+		int port = context.getSourceApplicationContext(AnnotationConfigServletWebServerApplicationContext.class)
+			.getWebServer()
+			.getPort();
+		try (Socket socket = new Socket("localhost", port)) {
+			OutputStream out = socket.getOutputStream();
+			out.write((method + " " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+				.getBytes(StandardCharsets.US_ASCII));
+			out.flush();
+			InputStream in = socket.getInputStream();
+			byte[] buffer = new byte[1024];
+			while (in.read(buffer) != -1) {
+				// Drain the response so that the request has completed
+			}
+		}
 	}
 
 	@Configuration(proxyBeanMethods = false)
@@ -142,6 +193,28 @@ class JerseyServerMetricsAutoConfigurationTests {
 		@Bean
 		JerseyTagsProvider customJerseyTagsProvider() {
 			return new CustomJerseyTagsProvider();
+		}
+
+	}
+
+	@Configuration(proxyBeanMethods = false)
+	static class MethodTaggingJerseyTagsProviderConfiguration {
+
+		@Bean
+		JerseyTagsProvider methodTaggingJerseyTagsProvider() {
+			return new JerseyTagsProvider() {
+
+				@Override
+				public Iterable<Tag> httpRequestTags(RequestEvent event) {
+					return Tags.of("method", event.getContainerRequest().getMethod());
+				}
+
+				@Override
+				public Iterable<Tag> httpLongRequestTags(RequestEvent event) {
+					return Tags.of("method", event.getContainerRequest().getMethod());
+				}
+
+			};
 		}
 
 	}
