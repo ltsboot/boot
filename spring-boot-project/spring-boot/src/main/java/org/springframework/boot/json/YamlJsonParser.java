@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.Constructor;
 
@@ -62,6 +64,12 @@ public class YamlJsonParser extends AbstractJsonParser {
 			SUPPORTED_TYPES = supportedTypes.stream()
 				.map(Class::getName)
 				.collect(Collectors.collectingAndThen(Collectors.toSet(), Collections::unmodifiableSet));
+		}
+
+		TypeLimitedConstructor() {
+			// SnakeYAML 2.x removed the no-arg Constructor(); LoaderOptions defaults
+			// match what the no-arg constructor used on SnakeYAML 1.x
+			super(new LoaderOptions());
 		}
 
 		@Override

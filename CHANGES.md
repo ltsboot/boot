@@ -44,6 +44,8 @@ All files changed relative to the base tag are listed here.
 | spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/cassandra/CassandraAutoConfiguration.java | With `spring.data.cassandra.ssl=true`, uses `new ProgrammaticSslEngineFactory(SSLContext.getDefault(), null, properties.isSslHostnameVerification())` instead of `withSslContext(...)` (which disabled hostname validation) | CVE-2026-40974 |
 | spring-boot-project/spring-boot-autoconfigure/src/main/java/org/springframework/boot/autoconfigure/cassandra/CassandraProperties.java | New `spring.data.cassandra.ssl-hostname-verification` (default `true`), see ADR-011 | CVE-2026-40974 |
 | spring-boot-project/spring-boot-autoconfigure/src/test/java/org/springframework/boot/autoconfigure/cassandra/CassandraAutoConfigurationTests.java | Regression tests: hostname validation on by default with SSL, opt-out honoured, no SSL factory without SSL | CVE-2026-40974 |
+| spring-boot-project/spring-boot/src/main/java/org/springframework/boot/json/YamlJsonParser.java | `TypeLimitedConstructor` calls `Constructor(new LoaderOptions())` instead of the no-arg `Constructor()` removed in SnakeYAML 2.x; same defaults and the same `List`/`Map` type restriction on 1.33 | T-6.2.B3 (CVE-2022-1471 readiness, ADR-013 §5) |
+| spring-boot-project/spring-boot/src/test/java/org/springframework/boot/json/YamlJsonParserSnakeYaml20Tests.java | New: runs `YamlJsonParserTests` against SnakeYAML 2.0 (`@ClassPathOverrides`, upstream pattern of `YamlPropertySourceLoaderSnakeYaml20Tests`) | T-6.2.B3 |
 
 ### Behaviour changes
 
