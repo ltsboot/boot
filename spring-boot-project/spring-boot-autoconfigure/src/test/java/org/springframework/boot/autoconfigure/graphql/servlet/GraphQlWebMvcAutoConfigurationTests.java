@@ -19,7 +19,11 @@ package org.springframework.boot.autoconfigure.graphql.servlet;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import graphql.schema.idl.TypeRuntimeWiring;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
@@ -150,6 +154,105 @@ class GraphQlWebMvcAutoConfigurationTests {
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("http://localhost/graphiql?path=/graphql"));
 			mockMvc.perform(get("/graphiql?path=/graphql"))
+				.andExpect(status().isOk())
+				.andExpect(content().contentType(MediaType.TEXT_HTML));
+		});
+	}
+
+	@Test
+	void graphiqlPageShouldPinVersionsAndRequireSubresourceIntegrity() {
+		testWith((mockMvc) -> {
+			String html = mockMvc.perform(get("/graphiql?path=/graphql"))
+				.andExpect(status().isOk())
+				.andExpect(content().contentType(MediaType.TEXT_HTML))
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+			assertThat(html).doesNotContain("unpkg.com/react@16").doesNotContain("unpkg.com/graphiql/");
+			Pattern semverPattern = Pattern.compile("@\\d+\\.\\d+\\.\\d+");
+			Matcher linkMatcher = Pattern.compile("<link\\b[^>]*>", Pattern.DOTALL).matcher(html);
+			int externalLinks = 0;
+			while (linkMatcher.find()) {
+				String tag = linkMatcher.group();
+				if (tag.contains("http://") || tag.contains("https://")) {
+					externalLinks++;
+					assertThat(semverPattern.matcher(tag).find()).as("Pinned version in %s", tag).isTrue();
+					assertThat(tag).contains("integrity=\"sha384-").contains("crossorigin=\"anonymous\"");
+				}
+			}
+			assertThat(externalLinks).isGreaterThan(0);
+			Matcher scriptMatcher = Pattern.compile("<script\\b[^>]*>", Pattern.DOTALL).matcher(html);
+			while (scriptMatcher.find()) {
+				String tag = scriptMatcher.group();
+				if (tag.contains("http://") || tag.contains("https://")) {
+					assertThat(semverPattern.matcher(tag).find()).as("Pinned version in %s", tag).isTrue();
+					assertThat(tag).contains("integrity=\"sha384-").contains("crossorigin=\"anonymous\"");
+				}
+			}
+			Matcher importMapMatcher = Pattern.compile("<script\\s+type=\"importmap\">(.*?)</script>", Pattern.DOTALL)
+				.matcher(html);
+			assertThat(importMapMatcher.find()).as("Import map with SRI integrity entries").isTrue();
+			JsonNode importMap = new ObjectMapper().readTree(importMapMatcher.group(1));
+			JsonNode imports = importMap.path("imports");
+			JsonNode integrity = importMap.path("integrity");
+			assertThat(imports.isObject() && imports.size() > 0).isTrue();
+			assertThat(integrity.isObject() && integrity.size() > 0).isTrue();
+			imports.fields().forEachRemaining((entry) -> {
+				String url = entry.getValue().asText();
+				if (url.startsWith("http://") || url.startsWith("https://")) {
+					assertThat(semverPattern.matcher(url).find()).as("Pinned version in %s", url).isTrue();
+					if (!url.endsWith("/")) {
+						assertThat(integrity.has(url)).as("SRI entry for %s", url).isTrue();
+						assertThat(integrity.get(url).asText()).startsWith("sha384-");
+					}
+				}
+			});
+		});
+	}
+
+	@Test
+	void graphiqlPageShouldEnforceSameOriginUrls() {
+		testWith((mockMvc) -> {
+			String html = mockMvc.perform(get("/graphiql?path=/graphql"))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+			assertThat(html).doesNotContain("${location.host}${path}")
+				.doesNotContain("${location.host}${wsPath}")
+				.contains("new URL(path,")
+				.contains("url.origin !== location.origin")
+				.contains("new URL(wsPath,")
+				.contains("subscriptionUrl.origin !== wsOrigin");
+		});
+	}
+
+	@Test
+	void graphiqlEndpointShouldRejectCrossOriginPathParameters() {
+		testWith((mockMvc) -> {
+			mockMvc.perform(get("/graphiql").queryParam("path", "@attacker.example/graphql"))
+				.andExpect(status().isBadRequest());
+			mockMvc.perform(get("/graphiql").queryParam("path", "//attacker.example/graphql"))
+				.andExpect(status().isBadRequest());
+			mockMvc.perform(get("/graphiql").queryParam("path", "https://attacker.example/graphql"))
+				.andExpect(status().isBadRequest());
+			mockMvc.perform(get("/graphiql").queryParam("path", "/\\attacker.example/graphql"))
+				.andExpect(status().isBadRequest());
+			mockMvc
+				.perform(get("/graphiql").queryParam("path", "/graphql").queryParam("wsPath", "@attacker.example/ws"))
+				.andExpect(status().isBadRequest());
+			mockMvc
+				.perform(get("/graphiql").queryParam("path", "/graphql").queryParam("wsPath", "//attacker.example/ws"))
+				.andExpect(status().isBadRequest());
+			mockMvc
+				.perform(get("/graphiql").queryParam("path", "/graphql")
+					.queryParam("wsPath", "wss://attacker.example/ws"))
+				.andExpect(status().isBadRequest());
+			mockMvc
+				.perform(get("/graphiql").queryParam("path", "/graphql")
+					.queryParam("path", "//attacker.example/graphql"))
+				.andExpect(status().isBadRequest());
+			mockMvc.perform(get("/graphiql").queryParam("path", "/app/graphql").queryParam("wsPath", "/app/ws"))
 				.andExpect(status().isOk())
 				.andExpect(content().contentType(MediaType.TEXT_HTML));
 		});

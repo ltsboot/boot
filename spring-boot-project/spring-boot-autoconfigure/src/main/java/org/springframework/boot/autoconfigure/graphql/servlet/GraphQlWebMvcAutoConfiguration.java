@@ -45,6 +45,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.log.LogMessage;
 import org.springframework.graphql.ExecutionGraphQlService;
 import org.springframework.graphql.execution.GraphQlSource;
@@ -93,6 +94,8 @@ public class GraphQlWebMvcAutoConfiguration {
 
 	private static final Log logger = LogFactory.getLog(GraphQlWebMvcAutoConfiguration.class);
 
+	private static final String GRAPHIQL_HTML_LOCATION = "org/springframework/boot/autoconfigure/graphql/graphiql/index.html";
+
 	private static MediaType[] SUPPORTED_MEDIA_TYPES = new MediaType[] { MediaType.APPLICATION_GRAPHQL,
 			MediaType.APPLICATION_JSON };
 
@@ -124,14 +127,54 @@ public class GraphQlWebMvcAutoConfiguration {
 		builder = builder.POST(path, RequestPredicates.contentType(SUPPORTED_MEDIA_TYPES)
 			.and(RequestPredicates.accept(SUPPORTED_MEDIA_TYPES)), httpHandler::handleRequest);
 		if (properties.getGraphiql().isEnabled()) {
-			GraphiQlHandler graphiQLHandler = new GraphiQlHandler(path, properties.getWebsocket().getPath());
-			builder = builder.GET(properties.getGraphiql().getPath(), graphiQLHandler::handleRequest);
+			// CVE-2026-59286 / CVE-2026-59288: serve hardened GraphiQL page with pinned
+			// SRI assets and reject cross-origin path/wsPath parameters
+			GraphiQlHandler graphiQLHandler = new GraphiQlHandler(path, properties.getWebsocket().getPath(),
+					new ClassPathResource(GRAPHIQL_HTML_LOCATION));
+			builder = builder.GET(properties.getGraphiql().getPath(),
+					(request) -> handleGraphiQlRequest(graphiQLHandler, request));
 		}
 		if (properties.getSchema().getPrinter().isEnabled()) {
 			SchemaHandler schemaHandler = new SchemaHandler(graphQlSource);
 			builder = builder.GET(path + "/schema", schemaHandler::handleRequest);
 		}
 		return builder.build();
+	}
+
+	private ServerResponse handleGraphiQlRequest(GraphiQlHandler handler, ServerRequest request) {
+		if (!hasSafeGraphiQlPath(request, "path") || !hasSafeGraphiQlPath(request, "wsPath")) {
+			return ServerResponse.badRequest().build();
+		}
+		return handler.handleRequest(request);
+	}
+
+	private boolean hasSafeGraphiQlPath(ServerRequest request, String name) {
+		List<String> values = request.params().get(name);
+		if (values == null) {
+			return true;
+		}
+		for (String value : values) {
+			if (!isSafeGraphiQlPath(value)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private boolean isSafeGraphiQlPath(String value) {
+		if (value == null || value.isEmpty()) {
+			return true;
+		}
+		if (!value.startsWith("/") || value.startsWith("//") || value.indexOf('\\') != -1) {
+			return false;
+		}
+		for (int i = 0; i < value.length(); i++) {
+			char ch = value.charAt(i);
+			if (ch <= 0x1F || ch == 0x7F) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private ServerResponse onlyAllowPost(ServerRequest request) {

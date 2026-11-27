@@ -20,7 +20,11 @@ package org.springframework.boot.autoconfigure.graphql.reactive;
 import java.util.Collections;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import graphql.schema.idl.TypeRuntimeWiring;
 import org.junit.jupiter.api.Test;
 
@@ -164,6 +168,174 @@ class GraphQlWebFluxAutoConfigurationTests {
 				.location("https://spring.example.org/graphiql?path=/graphql");
 			client.get()
 				.uri("/graphiql?path=/graphql")
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isOk()
+				.expectHeader()
+				.contentType(MediaType.TEXT_HTML);
+		});
+	}
+
+	@Test
+	void graphiqlPageShouldPinVersionsAndRequireSubresourceIntegrity() {
+		testWithWebClient((client) -> {
+			String html = client.get()
+				.uri("/graphiql?path=/graphql")
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isOk()
+				.expectHeader()
+				.contentType(MediaType.TEXT_HTML)
+				.expectBody(String.class)
+				.returnResult()
+				.getResponseBody();
+			assertThat(html).isNotNull().doesNotContain("unpkg.com/react@16").doesNotContain("unpkg.com/graphiql/");
+			Pattern semverPattern = Pattern.compile("@\\d+\\.\\d+\\.\\d+");
+			Matcher linkMatcher = Pattern.compile("<link\\b[^>]*>", Pattern.DOTALL).matcher(html);
+			int externalLinks = 0;
+			while (linkMatcher.find()) {
+				String tag = linkMatcher.group();
+				if (tag.contains("http://") || tag.contains("https://")) {
+					externalLinks++;
+					assertThat(semverPattern.matcher(tag).find()).as("Pinned version in %s", tag).isTrue();
+					assertThat(tag).contains("integrity=\"sha384-").contains("crossorigin=\"anonymous\"");
+				}
+			}
+			assertThat(externalLinks).isGreaterThan(0);
+			Matcher scriptMatcher = Pattern.compile("<script\\b[^>]*>", Pattern.DOTALL).matcher(html);
+			while (scriptMatcher.find()) {
+				String tag = scriptMatcher.group();
+				if (tag.contains("http://") || tag.contains("https://")) {
+					assertThat(semverPattern.matcher(tag).find()).as("Pinned version in %s", tag).isTrue();
+					assertThat(tag).contains("integrity=\"sha384-").contains("crossorigin=\"anonymous\"");
+				}
+			}
+			Matcher importMapMatcher = Pattern.compile("<script\\s+type=\"importmap\">(.*?)</script>", Pattern.DOTALL)
+				.matcher(html);
+			assertThat(importMapMatcher.find()).as("Import map with SRI integrity entries").isTrue();
+			try {
+				JsonNode importMap = new ObjectMapper().readTree(importMapMatcher.group(1));
+				JsonNode imports = importMap.path("imports");
+				JsonNode integrity = importMap.path("integrity");
+				assertThat(imports.isObject() && imports.size() > 0).isTrue();
+				assertThat(integrity.isObject() && integrity.size() > 0).isTrue();
+				imports.fields().forEachRemaining((entry) -> {
+					String url = entry.getValue().asText();
+					if (url.startsWith("http://") || url.startsWith("https://")) {
+						assertThat(semverPattern.matcher(url).find()).as("Pinned version in %s", url).isTrue();
+						if (!url.endsWith("/")) {
+							assertThat(integrity.has(url)).as("SRI entry for %s", url).isTrue();
+							assertThat(integrity.get(url).asText()).startsWith("sha384-");
+						}
+					}
+				});
+			}
+			catch (Exception ex) {
+				throw new AssertionError("Invalid importmap JSON", ex);
+			}
+		});
+	}
+
+	@Test
+	void graphiqlPageShouldEnforceSameOriginUrls() {
+		testWithWebClient((client) -> {
+			String html = client.get()
+				.uri("/graphiql?path=/graphql")
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isOk()
+				.expectBody(String.class)
+				.returnResult()
+				.getResponseBody();
+			assertThat(html).isNotNull()
+				.doesNotContain("${location.host}${path}")
+				.doesNotContain("${location.host}${wsPath}")
+				.contains("new URL(path,")
+				.contains("url.origin !== location.origin")
+				.contains("new URL(wsPath,")
+				.contains("subscriptionUrl.origin !== wsOrigin");
+		});
+	}
+
+	@Test
+	void graphiqlEndpointShouldRejectCrossOriginPathParameters() {
+		testWithWebClient((client) -> {
+			client.get()
+				.uri((uriBuilder) -> uriBuilder.path("/graphiql")
+					.queryParam("path", "@attacker.example/graphql")
+					.build())
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isBadRequest();
+			client.get()
+				.uri((uriBuilder) -> uriBuilder.path("/graphiql")
+					.queryParam("path", "//attacker.example/graphql")
+					.build())
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isBadRequest();
+			client.get()
+				.uri((uriBuilder) -> uriBuilder.path("/graphiql")
+					.queryParam("path", "https://attacker.example/graphql")
+					.build())
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isBadRequest();
+			client.get()
+				.uri((uriBuilder) -> uriBuilder.path("/graphiql")
+					.queryParam("path", "/\\attacker.example/graphql")
+					.build())
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isBadRequest();
+			client.get()
+				.uri((uriBuilder) -> uriBuilder.path("/graphiql")
+					.queryParam("path", "/graphql")
+					.queryParam("wsPath", "@attacker.example/ws")
+					.build())
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isBadRequest();
+			client.get()
+				.uri((uriBuilder) -> uriBuilder.path("/graphiql")
+					.queryParam("path", "/graphql")
+					.queryParam("wsPath", "//attacker.example/ws")
+					.build())
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isBadRequest();
+			client.get()
+				.uri((uriBuilder) -> uriBuilder.path("/graphiql")
+					.queryParam("path", "/graphql")
+					.queryParam("wsPath", "wss://attacker.example/ws")
+					.build())
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isBadRequest();
+			client.get()
+				.uri((uriBuilder) -> uriBuilder.path("/graphiql")
+					.queryParam("path", "/graphql")
+					.queryParam("path", "//attacker.example/graphql")
+					.build())
+				.accept(MediaType.ALL)
+				.exchange()
+				.expectStatus()
+				.isBadRequest();
+			client.get()
+				.uri((uriBuilder) -> uriBuilder.path("/graphiql")
+					.queryParam("path", "/app/graphql")
+					.queryParam("wsPath", "/app/ws")
+					.build())
 				.accept(MediaType.ALL)
 				.exchange()
 				.expectStatus()
