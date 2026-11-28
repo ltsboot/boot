@@ -18,6 +18,7 @@
 package org.springframework.boot.autoconfigure.graphql.reactive;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.stream.Collectors;
 
 import graphql.GraphQL;
@@ -40,6 +41,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.log.LogMessage;
 import org.springframework.graphql.ExecutionGraphQlService;
 import org.springframework.graphql.execution.GraphQlSource;
@@ -83,6 +85,8 @@ import static org.springframework.web.reactive.function.server.RequestPredicates
 @EnableConfigurationProperties(GraphQlCorsProperties.class)
 public class GraphQlWebFluxAutoConfiguration {
 
+	private static final String GRAPHIQL_HTML_LOCATION = "org/springframework/boot/autoconfigure/graphql/graphiql/index.html";
+
 	private static final RequestPredicate SUPPORTS_MEDIATYPES = accept(MediaType.APPLICATION_GRAPHQL,
 			MediaType.APPLICATION_JSON)
 		.and(contentType(MediaType.APPLICATION_GRAPHQL, MediaType.APPLICATION_JSON));
@@ -114,14 +118,54 @@ public class GraphQlWebFluxAutoConfiguration {
 		builder = builder.GET(path, this::onlyAllowPost);
 		builder = builder.POST(path, SUPPORTS_MEDIATYPES, httpHandler::handleRequest);
 		if (properties.getGraphiql().isEnabled()) {
-			GraphiQlHandler graphQlHandler = new GraphiQlHandler(path, properties.getWebsocket().getPath());
-			builder = builder.GET(properties.getGraphiql().getPath(), graphQlHandler::handleRequest);
+			// CVE-2026-59286 / CVE-2026-59288: serve hardened GraphiQL page with pinned
+			// SRI assets and reject cross-origin path/wsPath parameters
+			GraphiQlHandler graphQlHandler = new GraphiQlHandler(path, properties.getWebsocket().getPath(),
+					new ClassPathResource(GRAPHIQL_HTML_LOCATION));
+			builder = builder.GET(properties.getGraphiql().getPath(),
+					(request) -> handleGraphiQlRequest(graphQlHandler, request));
 		}
 		if (properties.getSchema().getPrinter().isEnabled()) {
 			SchemaHandler schemaHandler = new SchemaHandler(graphQlSource);
 			builder = builder.GET(path + "/schema", schemaHandler::handleRequest);
 		}
 		return builder.build();
+	}
+
+	private Mono<ServerResponse> handleGraphiQlRequest(GraphiQlHandler handler, ServerRequest request) {
+		if (!hasSafeGraphiQlPath(request, "path") || !hasSafeGraphiQlPath(request, "wsPath")) {
+			return ServerResponse.badRequest().build();
+		}
+		return handler.handleRequest(request);
+	}
+
+	private boolean hasSafeGraphiQlPath(ServerRequest request, String name) {
+		List<String> values = request.queryParams().get(name);
+		if (values == null) {
+			return true;
+		}
+		for (String value : values) {
+			if (!isSafeGraphiQlPath(value)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private boolean isSafeGraphiQlPath(String value) {
+		if (value == null || value.isEmpty()) {
+			return true;
+		}
+		if (!value.startsWith("/") || value.startsWith("//") || value.indexOf('\\') != -1) {
+			return false;
+		}
+		for (int i = 0; i < value.length(); i++) {
+			char ch = value.charAt(i);
+			if (ch <= 0x1F || ch == 0x7F) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private Mono<ServerResponse> onlyAllowPost(ServerRequest request) {
