@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -76,6 +77,15 @@ class ReactiveManagementWebSecurityAutoConfigurationTests {
 	@Test
 	void permitAllForHealth() {
 		this.contextRunner.run((context) -> assertThat(getAuthenticateHeader(context, "/actuator/health")).isNull());
+	}
+
+	@Test
+	void permitAllForHealthWhenPathMappedWithTrailingSlash() {
+		this.contextRunner.withPropertyValues("management.endpoints.web.path-mapping.health=health-mapped/")
+			.run((context) -> {
+				assertThat(getAuthenticateHeader(context, "/actuator/health-mapped")).isNull();
+				assertThat(getAuthenticateHeader(context, "/actuator/health-mapped/liveness")).isNull();
+			});
 	}
 
 	@Test

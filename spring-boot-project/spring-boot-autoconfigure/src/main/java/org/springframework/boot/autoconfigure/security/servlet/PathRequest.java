@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2019 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +27,7 @@ import org.springframework.boot.security.servlet.ApplicationContextRequestMatche
 import org.springframework.boot.web.context.WebServerApplicationContext;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.util.Assert;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
@@ -60,6 +62,13 @@ public final class PathRequest {
 		return new H2ConsoleRequestMatcher();
 	}
 
+	private static String removeTrailingSlashes(String path) {
+		while (path.endsWith("/")) {
+			path = path.substring(0, path.length() - 1);
+		}
+		return path;
+	}
+
 	/**
 	 * The request matcher used to match against h2 console path.
 	 */
@@ -78,7 +87,9 @@ public final class PathRequest {
 
 		@Override
 		protected void initialized(Supplier<H2ConsoleProperties> h2ConsoleProperties) {
-			this.delegate = new AntPathRequestMatcher(h2ConsoleProperties.get().getPath() + "/**");
+			String path = h2ConsoleProperties.get().getPath();
+			Assert.hasText(path, "'path' in H2ConsoleProperties must not be empty");
+			this.delegate = new AntPathRequestMatcher(removeTrailingSlashes(path) + "/**");
 		}
 
 		@Override

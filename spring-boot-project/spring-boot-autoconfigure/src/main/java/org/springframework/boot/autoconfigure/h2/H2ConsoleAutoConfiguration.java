@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -61,13 +62,20 @@ public class H2ConsoleAutoConfiguration {
 	public ServletRegistrationBean<WebServlet> h2Console(H2ConsoleProperties properties,
 			ObjectProvider<DataSource> dataSource) {
 		String path = properties.getPath();
-		String urlMapping = path + (path.endsWith("/") ? "*" : "/*");
+		String urlMapping = removeTrailingSlashes(path) + "/*";
 		ServletRegistrationBean<WebServlet> registration = new ServletRegistrationBean<>(new WebServlet(), urlMapping);
 		configureH2ConsoleSettings(registration, properties.getSettings());
 		if (logger.isInfoEnabled()) {
 			withThreadContextClassLoader(getClass().getClassLoader(), () -> logDataSources(dataSource, path));
 		}
 		return registration;
+	}
+
+	private String removeTrailingSlashes(String path) {
+		while (path.endsWith("/")) {
+			path = path.substring(0, path.length() - 1);
+		}
+		return path;
 	}
 
 	private void withThreadContextClassLoader(ClassLoader classLoader, Runnable action) {

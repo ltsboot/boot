@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -58,6 +59,17 @@ abstract class AbstractEndpointRequestIntegrationTests {
 	}
 
 	@Test
+	void toEndpointWhenPathMappedWithTrailingSlashShouldMatch() {
+		getContextRunner()
+			.withPropertyValues("spring.security.user.password=password",
+					"management.endpoints.web.path-mapping.e1=e1-mapped/")
+			.run((context) -> {
+				WebTestClient webTestClient = getWebTestClient(context);
+				webTestClient.get().uri("/actuator/e1-mapped").exchange().expectStatus().isOk();
+			});
+	}
+
+	@Test
 	void toAllEndpointsShouldMatch() {
 		getContextRunner().withPropertyValues("spring.security.user.password=password").run((context) -> {
 			WebTestClient webTestClient = getWebTestClient(context);
@@ -69,6 +81,40 @@ abstract class AbstractEndpointRequestIntegrationTests {
 				.expectStatus()
 				.isOk();
 		});
+	}
+
+	@Test
+	void toAllEndpointsWhenPathMappedShouldMatch() {
+		getContextRunner()
+			.withPropertyValues("spring.security.user.password=password",
+					"management.endpoints.web.path-mapping.e2=e2-mapped")
+			.run((context) -> {
+				WebTestClient webTestClient = getWebTestClient(context);
+				webTestClient.get().uri("/actuator/e2-mapped").exchange().expectStatus().isUnauthorized();
+				webTestClient.get()
+					.uri("/actuator/e2-mapped")
+					.header("Authorization", getBasicAuth())
+					.exchange()
+					.expectStatus()
+					.isOk();
+			});
+	}
+
+	@Test
+	void toAllEndpointsWhenPathMappedWithTrailingSlashShouldMatch() {
+		getContextRunner()
+			.withPropertyValues("spring.security.user.password=password",
+					"management.endpoints.web.path-mapping.e2=e2-mapped/")
+			.run((context) -> {
+				WebTestClient webTestClient = getWebTestClient(context);
+				webTestClient.get().uri("/actuator/e2-mapped").exchange().expectStatus().isUnauthorized();
+				webTestClient.get()
+					.uri("/actuator/e2-mapped")
+					.header("Authorization", getBasicAuth())
+					.exchange()
+					.expectStatus()
+					.isOk();
+			});
 	}
 
 	@Test

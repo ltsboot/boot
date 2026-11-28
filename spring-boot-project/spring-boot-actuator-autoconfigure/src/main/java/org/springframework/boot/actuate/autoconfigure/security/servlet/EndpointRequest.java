@@ -117,6 +117,22 @@ public final class EndpointRequest {
 		return new LinksRequestMatcher();
 	}
 
+	private static String removeTrailingSlashes(String path) {
+		Assert.notNull(path, "'path' must not be null");
+		while (path.endsWith("/")) {
+			path = path.substring(0, path.length() - 1);
+		}
+		return path;
+	}
+
+	private static String getLinksPath(String basePath) {
+		if (!StringUtils.hasText(basePath)) {
+			return null;
+		}
+		String normalized = removeTrailingSlashes(basePath);
+		return (StringUtils.hasText(normalized)) ? normalized : null;
+	}
+
 	/**
 	 * Base class for supported request matchers.
 	 */
@@ -238,9 +254,9 @@ public final class EndpointRequest {
 			streamPaths(this.includes, pathMappedEndpoints).forEach(paths::add);
 			streamPaths(this.excludes, pathMappedEndpoints).forEach(paths::remove);
 			List<RequestMatcher> delegateMatchers = getDelegateMatchers(requestMatcherFactory, matcherProvider, paths);
-			String basePath = pathMappedEndpoints.getBasePath();
-			if (this.includeLinks && StringUtils.hasText(basePath)) {
-				delegateMatchers.addAll(getLinksMatchers(requestMatcherFactory, matcherProvider, basePath));
+			String linksPath = getLinksPath(pathMappedEndpoints.getBasePath());
+			if (this.includeLinks && linksPath != null) {
+				delegateMatchers.addAll(getLinksMatchers(requestMatcherFactory, matcherProvider, linksPath));
 			}
 			if (delegateMatchers.isEmpty()) {
 				return EMPTY_MATCHER;
@@ -259,7 +275,8 @@ public final class EndpointRequest {
 		private List<RequestMatcher> getDelegateMatchers(RequestMatcherFactory requestMatcherFactory,
 				RequestMatcherProvider matcherProvider, Set<String> paths) {
 			return paths.stream()
-				.map((path) -> requestMatcherFactory.antPath(matcherProvider, path, "/**"))
+				.map((path) -> removeTrailingSlashes(path) + "/**")
+				.map((pattern) -> requestMatcherFactory.antPath(matcherProvider, pattern))
 				.collect(Collectors.toList());
 		}
 
@@ -306,10 +323,10 @@ public final class EndpointRequest {
 		protected RequestMatcher createDelegate(WebApplicationContext context,
 				RequestMatcherFactory requestMatcherFactory) {
 			WebEndpointProperties properties = context.getBean(WebEndpointProperties.class);
-			String basePath = properties.getBasePath();
-			if (StringUtils.hasText(basePath)) {
+			String linksPath = getLinksPath(properties.getBasePath());
+			if (linksPath != null) {
 				return new OrRequestMatcher(
-						getLinksMatchers(requestMatcherFactory, getRequestMatcherProvider(context), basePath));
+						getLinksMatchers(requestMatcherFactory, getRequestMatcherProvider(context), linksPath));
 			}
 			return EMPTY_MATCHER;
 		}

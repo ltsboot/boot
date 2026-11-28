@@ -71,6 +71,48 @@ class EndpointRequestTests {
 	}
 
 	@Test
+	void toAnyEndpointWhenEndpointRootPathHasTrailingSlashShouldMatch() {
+		RequestMatcher matcher = EndpointRequest.toAnyEndpoint();
+		List<ExposableEndpoint<?>> endpoints = new ArrayList<>();
+		endpoints.add(mockEndpoint(EndpointId.of("foo"), "foo/"));
+		endpoints.add(mockEndpoint(EndpointId.of("bar"), "bar///"));
+		PathMappedEndpoints pathMappedEndpoints = new PathMappedEndpoints("/actuator", () -> endpoints);
+		assertMatcher(matcher, pathMappedEndpoints).matches("/actuator/foo");
+		assertMatcher(matcher, pathMappedEndpoints).matches("/actuator/foo/");
+		assertMatcher(matcher, pathMappedEndpoints).matches("/actuator/foo/zoo");
+		assertMatcher(matcher, pathMappedEndpoints).matches("/actuator/bar");
+		assertMatcher(matcher, pathMappedEndpoints).matches("/actuator/bar/baz");
+		assertMatcher(matcher, pathMappedEndpoints).doesNotMatch("/actuator/baz");
+	}
+
+	@Test
+	void toEndpointIdWhenEndpointRootPathHasTrailingSlashShouldMatch() {
+		RequestMatcher matcher = EndpointRequest.to("foo");
+		List<ExposableEndpoint<?>> endpoints = new ArrayList<>();
+		endpoints.add(mockEndpoint(EndpointId.of("foo"), "foo/"));
+		PathMappedEndpoints pathMappedEndpoints = new PathMappedEndpoints("/actuator", () -> endpoints);
+		assertMatcher(matcher, pathMappedEndpoints).matches("/actuator/foo");
+		assertMatcher(matcher, pathMappedEndpoints).matches("/actuator/foo/");
+		assertMatcher(matcher, pathMappedEndpoints).matches("/actuator/foo/sub");
+		assertMatcher(matcher, pathMappedEndpoints).doesNotMatch("/actuator/bar");
+	}
+
+	@Test
+	void toAnyEndpointWhenBasePathHasTrailingSlashShouldMatchLinks() {
+		RequestMatcher matcher = EndpointRequest.toAnyEndpoint();
+		RequestMatcherAssert assertMatcher = assertMatcher(matcher, "/actuator/");
+		assertMatcher.matches("/actuator");
+		assertMatcher.matches("/actuator/");
+	}
+
+	@Test
+	void toAnyEndpointWhenBasePathIsSlashShouldNotMatchLinks() {
+		RequestMatcher matcher = EndpointRequest.toAnyEndpoint();
+		RequestMatcherAssert assertMatcher = assertMatcher(matcher, "/");
+		assertMatcher.doesNotMatch("/");
+	}
+
+	@Test
 	void toAnyEndpointWhenBasePathIsEmptyShouldNotMatchLinks() {
 		RequestMatcher matcher = EndpointRequest.toAnyEndpoint();
 		RequestMatcherAssert assertMatcher = assertMatcher(matcher, "");
@@ -146,6 +188,26 @@ class EndpointRequestTests {
 		assertMatcher.doesNotMatch("/actuator/foo");
 		assertMatcher.doesNotMatch("/actuator/bar");
 		assertMatcher.doesNotMatch("/");
+	}
+
+	@Test
+	void toLinksWhenBasePathIsSlashShouldNotMatch() {
+		RequestMatcher matcher = EndpointRequest.toLinks();
+		RequestMatcherAssert assertMatcher = assertMatcher(matcher, "/");
+		assertMatcher.doesNotMatch("/actuator/foo");
+		assertMatcher.doesNotMatch("/actuator/bar");
+		assertMatcher.doesNotMatch("/");
+		RequestMatcherAssert doubleSlashMatcher = assertMatcher(EndpointRequest.toLinks(), "//");
+		doubleSlashMatcher.doesNotMatch("/");
+	}
+
+	@Test
+	void toLinksWhenBasePathHasTrailingSlashesShouldMatch() {
+		RequestMatcher matcher = EndpointRequest.toLinks();
+		RequestMatcherAssert assertMatcher = assertMatcher(matcher, "/actuator//");
+		assertMatcher.doesNotMatch("/actuator/foo");
+		assertMatcher.matches("/actuator");
+		assertMatcher.matches("/actuator/");
 	}
 
 	@Test
