@@ -382,19 +382,24 @@ public abstract class AbstractWebMvcEndpointHandlerMapping extends RequestMappin
 		}
 
 		private Map<String, Object> getArguments(HttpServletRequest request, Map<String, String> body) {
-			Map<String, Object> arguments = new LinkedHashMap<>(getTemplateVariables(request));
-			String matchAllRemainingPathSegmentsVariable = this.operation.getRequestPredicate()
-				.getMatchAllRemainingPathSegmentsVariable();
-			if (matchAllRemainingPathSegmentsVariable != null) {
-				arguments.put(matchAllRemainingPathSegmentsVariable, getRemainingPathSegments(request));
+			Map<String, Object> arguments = new LinkedHashMap<>();
+			request.getParameterMap()
+				.forEach((name, values) -> arguments.put(name,
+						(values.length != 1) ? Arrays.asList(values) : values[0]));
+			Map<String, String> templateVariables = getTemplateVariables(request);
+			if (templateVariables != null) {
+				arguments.putAll(templateVariables);
 			}
 			if (body != null && HttpMethod.POST.name().equals(request.getMethod())) {
 				arguments.putAll(body);
 			}
-			request.getParameterMap()
-				.forEach((name, values) -> arguments.put(name,
-						(values.length != 1) ? Arrays.asList(values) : values[0]));
-			return arguments;
+			String matchAllRemainingPathSegmentsVariable = this.operation.getRequestPredicate()
+				.getMatchAllRemainingPathSegmentsVariable();
+			if (matchAllRemainingPathSegmentsVariable != null) {
+				arguments.remove(matchAllRemainingPathSegmentsVariable);
+				arguments.put(matchAllRemainingPathSegmentsVariable, getRemainingPathSegments(request));
+			}
+			return Collections.unmodifiableMap(arguments);
 		}
 
 		private Object getRemainingPathSegments(HttpServletRequest request) {
