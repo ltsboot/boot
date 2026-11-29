@@ -116,6 +116,22 @@ public final class EndpointRequest {
 		return new LinksServerWebExchangeMatcher();
 	}
 
+	private static String removeTrailingSlashes(String path) {
+		Assert.notNull(path, "'path' must not be null");
+		while (path.endsWith("/")) {
+			path = path.substring(0, path.length() - 1);
+		}
+		return path;
+	}
+
+	private static String getLinksPath(String basePath) {
+		if (!StringUtils.hasText(basePath)) {
+			return null;
+		}
+		String normalized = removeTrailingSlashes(basePath);
+		return (StringUtils.hasText(normalized)) ? normalized : null;
+	}
+
 	/**
 	 * Base class for supported request matchers.
 	 */
@@ -217,8 +233,9 @@ public final class EndpointRequest {
 			streamPaths(this.includes, pathMappedEndpoints).forEach(paths::add);
 			streamPaths(this.excludes, pathMappedEndpoints).forEach(paths::remove);
 			List<ServerWebExchangeMatcher> delegateMatchers = getDelegateMatchers(paths);
-			if (this.includeLinks && StringUtils.hasText(pathMappedEndpoints.getBasePath())) {
-				delegateMatchers.add(new PathPatternParserServerWebExchangeMatcher(pathMappedEndpoints.getBasePath()));
+			String linksPath = getLinksPath(pathMappedEndpoints.getBasePath());
+			if (this.includeLinks && linksPath != null) {
+				delegateMatchers.add(new PathPatternParserServerWebExchangeMatcher(linksPath));
 			}
 			if (delegateMatchers.isEmpty()) {
 				return EMPTY_MATCHER;
@@ -241,7 +258,8 @@ public final class EndpointRequest {
 
 		private List<ServerWebExchangeMatcher> getDelegateMatchers(Set<String> paths) {
 			return paths.stream()
-				.map((path) -> new PathPatternParserServerWebExchangeMatcher(path + "/**"))
+				.map((path) -> removeTrailingSlashes(path) + "/**")
+				.map(PathPatternParserServerWebExchangeMatcher::new)
 				.collect(Collectors.toList());
 		}
 
@@ -296,8 +314,9 @@ public final class EndpointRequest {
 		}
 
 		private ServerWebExchangeMatcher createDelegate(WebEndpointProperties properties) {
-			if (StringUtils.hasText(properties.getBasePath())) {
-				return new PathPatternParserServerWebExchangeMatcher(properties.getBasePath());
+			String linksPath = getLinksPath(properties.getBasePath());
+			if (linksPath != null) {
+				return new PathPatternParserServerWebExchangeMatcher(linksPath);
 			}
 			return EMPTY_MATCHER;
 		}
