@@ -67,6 +67,8 @@ All files changed relative to the base tag are listed here.
 | spring-boot-project/spring-boot-actuator/src/test/java/org/springframework/boot/actuate/endpoint/web/annotation/AbstractWebEndpointIntegrationTests.java | Regression tests across MVC, WebFlux, and Jersey verifying query parameters cannot override `@Selector` or `@Selector(match = Match.ALL_REMAINING)` path variables | CVE-2026-59413 |
 | spring-boot-project/spring-boot-tools/spring-boot-buildpack-platform/src/main/java/org/springframework/boot/buildpack/platform/io/InspectedContent.java | Create spill-over temporary file with `Files.createTempFile("buildpack", ".tmp").toFile()` (`0600` on POSIX) instead of `File.createTempFile` | CVE-2026-59407 |
 | spring-boot-project/spring-boot-tools/spring-boot-buildpack-platform/src/test/java/org/springframework/boot/buildpack/platform/io/InspectedContentTests.java | Regression test `ofLargeContentCreatesTempFileWithOwnerOnlyPermissions` verifying POSIX `rw-------` permissions on the spill-over temp file | CVE-2026-59407 |
+| spring-boot-project/spring-boot-actuator/src/main/java/org/springframework/boot/actuate/management/HeapDumpWebEndpoint.java | Write heap dumps inside an owner-only (`0700` on POSIX) `Files.createTempDirectory` without the `File.createTempFile`/`delete` race, enforce `0600` on the produced dump file on POSIX, and clean up both file and directory on close or failure | CVE-2026-59409 |
+| spring-boot-project/spring-boot-actuator/src/test/java/org/springframework/boot/actuate/management/HeapDumpWebEndpointTests.java | Regression tests verifying POSIX `0700` temp directory and `0600` `.hprof` permissions (real HotSpot dumper and custom dumper) plus cleanup on close and on failure | CVE-2026-59409 |
 
 ### Behaviour changes
 

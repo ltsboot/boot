@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,8 +28,12 @@ import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.channels.ReadableByteChannel;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.EnumSet;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -100,16 +105,36 @@ public class HeapDumpWebEndpoint {
 		if (this.heapDumper == null) {
 			this.heapDumper = createHeapDumper();
 		}
-		File file = createTempFile();
-		this.heapDumper.dumpHeap(file, live);
-		return new TemporaryFileSystemResource(file);
+		String date = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm").format(LocalDateTime.now());
+		Path tempDirectory = Files.createTempDirectory("heap-" + date);
+		File file = tempDirectory.resolve("heap-" + date + "." + determineDumpSuffix()).toFile();
+		try {
+			this.heapDumper.dumpHeap(file, live);
+			restrictPermissions(file.toPath());
+			return new TemporaryFileSystemResource(file, tempDirectory);
+		}
+		catch (IOException | InterruptedException | RuntimeException | Error ex) {
+			deleteQuietly(file.toPath());
+			deleteQuietly(tempDirectory);
+			throw ex;
+		}
 	}
 
-	private File createTempFile() throws IOException {
-		String date = DateTimeFormatter.ofPattern("yyyy-MM-dd-HH-mm").format(LocalDateTime.now());
-		File file = File.createTempFile("heap-" + date, "." + determineDumpSuffix());
-		file.delete();
-		return file;
+	private void restrictPermissions(Path file) throws IOException {
+		if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+				&& file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+			Files.setPosixFilePermissions(file,
+					EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+		}
+	}
+
+	private void deleteQuietly(Path path) {
+		try {
+			Files.deleteIfExists(path);
+		}
+		catch (IOException ex) {
+			// Ignore
+		}
 	}
 
 	private String determineDumpSuffix() {
@@ -230,8 +255,11 @@ public class HeapDumpWebEndpoint {
 
 		private final Log logger = LogFactory.getLog(getClass());
 
-		private TemporaryFileSystemResource(File file) {
+		private final Path tempDirectory;
+
+		private TemporaryFileSystemResource(File file, Path tempDirectory) {
 			super(file);
+			this.tempDirectory = tempDirectory;
 		}
 
 		@Override
@@ -285,6 +313,13 @@ public class HeapDumpWebEndpoint {
 			catch (IOException ex) {
 				TemporaryFileSystemResource.this.logger
 					.warn("Failed to delete temporary heap dump file '" + getFile() + "'", ex);
+			}
+			try {
+				Files.deleteIfExists(this.tempDirectory);
+			}
+			catch (IOException ex) {
+				TemporaryFileSystemResource.this.logger
+					.warn("Failed to delete temporary heap dump directory '" + this.tempDirectory + "'", ex);
 			}
 		}
 
