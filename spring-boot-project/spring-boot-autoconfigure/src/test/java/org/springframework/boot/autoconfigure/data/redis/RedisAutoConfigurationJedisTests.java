@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -105,6 +106,59 @@ class RedisAutoConfigurationJedisTests {
 				assertThat(cf.getPassword()).isEqualTo("password");
 				assertThat(cf.isUseSsl()).isTrue();
 			});
+	}
+
+	@Test
+	void testRedisConfigurationWithSslEnabledVerifiesHostnameByDefault() {
+		this.contextRunner.withPropertyValues("spring.redis.ssl:true").run((context) -> {
+			JedisConnectionFactory cf = context.getBean(JedisConnectionFactory.class);
+			assertThat(cf.isUseSsl()).isTrue();
+			assertThat(cf.getClientConfiguration().getSslParameters())
+				.hasValueSatisfying((sslParameters) -> assertThat(sslParameters.getEndpointIdentificationAlgorithm())
+					.isEqualTo("HTTPS"));
+		});
+	}
+
+	@Test
+	void testRedisConfigurationWithSslEnabledAndHostnameVerificationDisabled() {
+		this.contextRunner.withPropertyValues("spring.redis.ssl:true", "spring.redis.ssl-hostname-verification:false")
+			.run((context) -> {
+				JedisConnectionFactory cf = context.getBean(JedisConnectionFactory.class);
+				assertThat(cf.isUseSsl()).isTrue();
+				assertThat(cf.getClientConfiguration().getSslParameters()).isEmpty();
+			});
+	}
+
+	@Test
+	void testRedisUrlWithSslVerifiesHostnameByDefault() {
+		this.contextRunner.withPropertyValues("spring.redis.url:rediss://user:password@example:33").run((context) -> {
+			JedisConnectionFactory cf = context.getBean(JedisConnectionFactory.class);
+			assertThat(cf.isUseSsl()).isTrue();
+			assertThat(cf.getClientConfiguration().getSslParameters())
+				.hasValueSatisfying((sslParameters) -> assertThat(sslParameters.getEndpointIdentificationAlgorithm())
+					.isEqualTo("HTTPS"));
+		});
+	}
+
+	@Test
+	void testRedisUrlWithSslAndHostnameVerificationDisabled() {
+		this.contextRunner
+			.withPropertyValues("spring.redis.url:rediss://user:password@example:33",
+					"spring.redis.ssl-hostname-verification:false")
+			.run((context) -> {
+				JedisConnectionFactory cf = context.getBean(JedisConnectionFactory.class);
+				assertThat(cf.isUseSsl()).isTrue();
+				assertThat(cf.getClientConfiguration().getSslParameters()).isEmpty();
+			});
+	}
+
+	@Test
+	void testRedisConfigurationWithoutSslHasNoSslParameters() {
+		this.contextRunner.run((context) -> {
+			JedisConnectionFactory cf = context.getBean(JedisConnectionFactory.class);
+			assertThat(cf.isUseSsl()).isFalse();
+			assertThat(cf.getClientConfiguration().getSslParameters()).isEmpty();
+		});
 	}
 
 	@Test
