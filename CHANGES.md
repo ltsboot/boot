@@ -65,6 +65,8 @@ All files changed relative to the base tag are listed here.
 | spring-boot-project/spring-boot-actuator/src/main/java/org/springframework/boot/actuate/endpoint/web/reactive/AbstractWebFluxEndpointHandlerMapping.java | Same fixed argument precedence (query < path < POST body < match-all-remaining) and unmodifiable map in WebFlux `WebFluxWebOperationAdapter#getArguments` | CVE-2026-59413 |
 | spring-boot-project/spring-boot-actuator/src/main/java/org/springframework/boot/actuate/endpoint/web/jersey/JerseyEndpointResourceFactory.java | Same fixed argument precedence (query < path < POST body < match-all-remaining) and unmodifiable map in Jersey `OperationInflector#getArguments` | CVE-2026-59413 |
 | spring-boot-project/spring-boot-actuator/src/test/java/org/springframework/boot/actuate/endpoint/web/annotation/AbstractWebEndpointIntegrationTests.java | Regression tests across MVC, WebFlux, and Jersey verifying query parameters cannot override `@Selector` or `@Selector(match = Match.ALL_REMAINING)` path variables | CVE-2026-59413 |
+| spring-boot-project/spring-boot-tools/spring-boot-buildpack-platform/src/main/java/org/springframework/boot/buildpack/platform/io/InspectedContent.java | Create spill-over temporary file with `Files.createTempFile("buildpack", ".tmp").toFile()` (`0600` on POSIX) instead of `File.createTempFile` | CVE-2026-59407 |
+| spring-boot-project/spring-boot-tools/spring-boot-buildpack-platform/src/test/java/org/springframework/boot/buildpack/platform/io/InspectedContentTests.java | Regression test `ofLargeContentCreatesTempFileWithOwnerOnlyPermissions` verifying POSIX `rw-------` permissions on the spill-over temp file | CVE-2026-59407 |
 
 ### Behaviour changes
 

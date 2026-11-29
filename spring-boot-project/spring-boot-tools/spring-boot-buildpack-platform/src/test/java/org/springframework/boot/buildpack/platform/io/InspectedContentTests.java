@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,16 +19,23 @@ package org.springframework.boot.buildpack.platform.io;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Tests for {@link InspectedContent}.
@@ -78,6 +86,26 @@ class InspectedContentTests {
 		InspectedContent content = InspectedContent.of(inputStream);
 		assertThat(content.size()).isEqualTo(bytes.length);
 		assertThat(readBytes(content)).isEqualTo(bytes);
+	}
+
+	@Test
+	void ofLargeContentCreatesTempFileWithOwnerOnlyPermissions() throws Exception {
+		assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+		byte[] bytes = new byte[InspectedContent.MEMORY_LIMIT + 3];
+		InspectedContent content = InspectedContent.of(new ByteArrayInputStream(bytes));
+		Field contentField = InspectedContent.class.getDeclaredField("content");
+		contentField.setAccessible(true);
+		Object backingContent = contentField.get(content);
+		assertThat(backingContent).isInstanceOf(File.class);
+		File tempFile = (File) backingContent;
+		try {
+			Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(tempFile.toPath());
+			assertThat(permissions).containsExactlyInAnyOrder(PosixFilePermission.OWNER_READ,
+					PosixFilePermission.OWNER_WRITE);
+		}
+		finally {
+			Files.deleteIfExists(tempFile.toPath());
+		}
 	}
 
 	@Test
