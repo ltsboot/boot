@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -70,6 +71,12 @@ public class RedisProperties {
 	 * Whether to enable SSL support.
 	 */
 	private boolean ssl;
+
+	/**
+	 * Whether to verify the server's hostname against its certificate when SSL is
+	 * enabled.
+	 */
+	private boolean sslHostnameVerification = true;
 
 	/**
 	 * Read timeout.
@@ -153,6 +160,14 @@ public class RedisProperties {
 
 	public void setSsl(boolean ssl) {
 		this.ssl = ssl;
+	}
+
+	public boolean isSslHostnameVerification() {
+		return this.sslHostnameVerification;
+	}
+
+	public void setSslHostnameVerification(boolean sslHostnameVerification) {
+		this.sslHostnameVerification = sslHostnameVerification;
 	}
 
 	public void setTimeout(Duration timeout) {
