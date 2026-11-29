@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,8 +17,12 @@
 
 package org.springframework.boot.maven;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.management.ManagementFactory;
+import java.util.Properties;
 
 import javax.management.InstanceNotFoundException;
 import javax.management.MBeanServerConnection;
@@ -81,6 +86,9 @@ public class StopMojo extends AbstractMojo {
 	@Parameter(property = "spring-boot.stop.skip", defaultValue = "false")
 	private boolean skip;
 
+	@Parameter(defaultValue = "${project.build.directory}", readonly = true, required = true)
+	private String buildDirectory;
+
 	@Override
 	public void execute() throws MojoExecutionException, MojoFailureException {
 		if (this.skip) {
@@ -115,9 +123,21 @@ public class StopMojo extends AbstractMojo {
 	}
 
 	private void stopForkedProcess() throws IOException, MojoExecutionException {
-		try (JMXConnector connector = SpringApplicationAdminClient.connect(this.jmxPort)) {
+		try (JMXConnector connector = SpringApplicationAdminClient.connect(this.jmxPort, readPassword())) {
 			MBeanServerConnection connection = connector.getMBeanServerConnection();
 			doStop(connection);
+		}
+	}
+
+	private String readPassword() {
+		try (FileInputStream input = new FileInputStream(
+				new File(this.buildDirectory, "org.springframework.boot.jmxremote.password"))) {
+			Properties properties = new Properties();
+			properties.load(input);
+			return properties.getProperty("maven-build");
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
 		}
 	}
 
