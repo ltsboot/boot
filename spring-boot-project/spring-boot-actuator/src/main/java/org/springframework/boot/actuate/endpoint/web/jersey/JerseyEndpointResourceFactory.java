@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -167,12 +169,7 @@ public class JerseyEndpointResourceFactory {
 
 		@Override
 		public Response apply(ContainerRequestContext data) {
-			Map<String, Object> arguments = new HashMap<>();
-			if (this.readBody) {
-				arguments.putAll(extractBodyArguments(data));
-			}
-			arguments.putAll(extractPathParameters(data));
-			arguments.putAll(extractQueryParameters(data));
+			Map<String, Object> arguments = getArguments(data);
 			try {
 				JerseySecurityContext securityContext = new JerseySecurityContext(data.getSecurityContext());
 				OperationArgumentResolver serverNamespaceArgumentResolver = OperationArgumentResolver
@@ -188,22 +185,29 @@ public class JerseyEndpointResourceFactory {
 			}
 		}
 
+		private Map<String, Object> getArguments(ContainerRequestContext requestContext) {
+			Map<String, Object> arguments = new LinkedHashMap<>();
+			arguments.putAll(extractQueryParameters(requestContext));
+			Map<String, Object> pathParameters = extract(requestContext.getUriInfo().getPathParameters());
+			arguments.putAll(pathParameters);
+			if (this.readBody && HttpMethod.POST.equals(requestContext.getMethod())) {
+				arguments.putAll(extractBodyArguments(requestContext));
+			}
+			String matchAllRemainingPathSegmentsVariable = this.operation.getRequestPredicate()
+				.getMatchAllRemainingPathSegmentsVariable();
+			if (matchAllRemainingPathSegmentsVariable != null) {
+				arguments.remove(matchAllRemainingPathSegmentsVariable);
+				String remainingPathSegments = getRemainingPathSegments(requestContext, pathParameters,
+						matchAllRemainingPathSegmentsVariable);
+				arguments.put(matchAllRemainingPathSegmentsVariable, tokenizePathSegments(remainingPathSegments));
+			}
+			return Collections.unmodifiableMap(arguments);
+		}
+
 		@SuppressWarnings("unchecked")
 		private Map<String, Object> extractBodyArguments(ContainerRequestContext data) {
 			Map<String, Object> entity = ((ContainerRequest) data).readEntity(Map.class);
 			return (entity != null) ? entity : Collections.emptyMap();
-		}
-
-		private Map<String, Object> extractPathParameters(ContainerRequestContext requestContext) {
-			Map<String, Object> pathParameters = extract(requestContext.getUriInfo().getPathParameters());
-			String matchAllRemainingPathSegmentsVariable = this.operation.getRequestPredicate()
-				.getMatchAllRemainingPathSegmentsVariable();
-			if (matchAllRemainingPathSegmentsVariable != null) {
-				String remainingPathSegments = getRemainingPathSegments(requestContext, pathParameters,
-						matchAllRemainingPathSegmentsVariable);
-				pathParameters.put(matchAllRemainingPathSegmentsVariable, tokenizePathSegments(remainingPathSegments));
-			}
-			return pathParameters;
 		}
 
 		private String getRemainingPathSegments(ContainerRequestContext requestContext,

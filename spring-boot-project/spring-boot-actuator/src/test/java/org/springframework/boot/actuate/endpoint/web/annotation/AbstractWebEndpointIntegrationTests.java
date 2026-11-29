@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -122,6 +123,19 @@ public abstract class AbstractWebEndpointIntegrationTests<T extends Configurable
 	}
 
 	@Test
+	void readOperationWithSelectorShouldNotUseQueryParameterForPath() {
+		load(TestEndpointConfiguration.class,
+				(client) -> client.get()
+					.uri("/test/one?part=two")
+					.exchange()
+					.expectStatus()
+					.isOk()
+					.expectBody()
+					.jsonPath("part")
+					.isEqualTo("one"));
+	}
+
+	@Test
 	void readOperationWithSelectorContainingADot() {
 		load(TestEndpointConfiguration.class,
 				(client) -> client.get()
@@ -202,6 +216,32 @@ public abstract class AbstractWebEndpointIntegrationTests<T extends Configurable
 					.expectBody()
 					.jsonPath("selection")
 					.isEqualTo("one|two three"));
+	}
+
+	@Test
+	void matchAllRemainingPathsSelectorShouldNotUseQueryParameterForPath() {
+		load(MatchAllRemainingEndpointConfiguration.class,
+				(client) -> client.get()
+					.uri("/matchallremaining/?selection=one")
+					.exchange()
+					.expectStatus()
+					.isOk()
+					.expectBody()
+					.jsonPath("selection")
+					.isEqualTo(""));
+	}
+
+	@Test
+	void matchAllRemainingPathsSelectorWithSegmentsShouldNotUseQueryParameterForPath() {
+		load(MatchAllRemainingEndpointConfiguration.class,
+				(client) -> client.get()
+					.uri("/matchallremaining/one/two?selection=three")
+					.exchange()
+					.expectStatus()
+					.isOk()
+					.expectBody()
+					.jsonPath("selection")
+					.isEqualTo("one|two"));
 	}
 
 	@Test

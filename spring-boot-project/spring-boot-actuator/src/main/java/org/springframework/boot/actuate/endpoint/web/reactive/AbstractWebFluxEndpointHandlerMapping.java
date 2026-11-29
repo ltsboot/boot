@@ -342,19 +342,24 @@ public abstract class AbstractWebFluxEndpointHandlerMapping extends RequestMappi
 		}
 
 		private Map<String, Object> getArguments(ServerWebExchange exchange, Map<String, String> body) {
-			Map<String, Object> arguments = new LinkedHashMap<>(getTemplateVariables(exchange));
-			String matchAllRemainingPathSegmentsVariable = this.operation.getRequestPredicate()
-				.getMatchAllRemainingPathSegmentsVariable();
-			if (matchAllRemainingPathSegmentsVariable != null) {
-				arguments.put(matchAllRemainingPathSegmentsVariable, getRemainingPathSegments(exchange));
-			}
-			if (body != null) {
-				arguments.putAll(body);
-			}
+			Map<String, Object> arguments = new LinkedHashMap<>();
 			exchange.getRequest()
 				.getQueryParams()
 				.forEach((name, values) -> arguments.put(name, (values.size() != 1) ? values : values.get(0)));
-			return arguments;
+			Map<String, String> templateVariables = getTemplateVariables(exchange);
+			if (templateVariables != null) {
+				arguments.putAll(templateVariables);
+			}
+			if (body != null && exchange.getRequest().getMethod() == HttpMethod.POST) {
+				arguments.putAll(body);
+			}
+			String matchAllRemainingPathSegmentsVariable = this.operation.getRequestPredicate()
+				.getMatchAllRemainingPathSegmentsVariable();
+			if (matchAllRemainingPathSegmentsVariable != null) {
+				arguments.remove(matchAllRemainingPathSegmentsVariable);
+				arguments.put(matchAllRemainingPathSegmentsVariable, getRemainingPathSegments(exchange));
+			}
+			return Collections.unmodifiableMap(arguments);
 		}
 
 		private Object getRemainingPathSegments(ServerWebExchange exchange) {
