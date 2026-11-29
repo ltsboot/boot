@@ -136,7 +136,12 @@ class StartMojoTests {
 				}
 			}
 			finally {
-				connector.close();
+				try {
+					connector.close();
+				}
+				catch (IOException ex) {
+					// Forked JVM may already have exited after stop()
+				}
 			}
 			assertThat(process.waitFor(10, TimeUnit.SECONDS)).isTrue();
 			assertThat(process.exitValue()).isZero();
