@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2022 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +24,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
 
 import org.springframework.util.Assert;
 import org.springframework.util.FileCopyUtils;
@@ -169,7 +171,7 @@ public class InspectedContent implements Content {
 		}
 
 		private void convertToTempFile() throws IOException {
-			this.tempFile = File.createTempFile("buildpack", ".tmp");
+			this.tempFile = Files.createTempFile("buildpack", ".tmp").toFile();
 			byte[] bytes = ((ByteArrayOutputStream) this.delegate).toByteArray();
 			this.delegate = new FileOutputStream(this.tempFile);
 			StreamUtils.copy(bytes, this.delegate);
