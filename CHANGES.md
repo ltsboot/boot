@@ -1,5 +1,25 @@
 # ltsboot changes
 
+## 2.7.18.2 (unreleased)
+
+### Changed files
+
+| File | Change | CVE/Issue |
+|---|---|---|
+| gradle.properties | Align `assertjVersion` (`3.22.0` → `3.27.7`), `jacksonVersion` (`2.13.5` → `2.18.12`), and `tomcatVersion` (`9.0.83` → `9.0.124`) with `lts-bom` | T-R2.1 (ADR-004, ADR-016) |
+| spring-boot-project/spring-boot-dependencies/build.gradle | Align all 31 remaining Boot-managed third-party libraries with `lts-bom`, bump `XmlUnit2` (`2.9.1` → `2.10.0`, CVE-2024-31573), split removed `httpclient5-win` (`5.1.4`), add `com.mchange:mchange-commons-java` exclusion on `Quartz`, and add companion safety pins (`Log4j to SLF4J` `2.21.1`, `Jackson Module Kotlin` `2.17.3`, `XNIO` `3.8.14.Final`) | T-R2.1, T-3.8.1 (CVE-2024-31573, ADR-004, ADR-010, ADR-016) |
+| spring-boot-project/spring-boot-parent/build.gradle | Align internal `SnakeYAML` version (`1.32` → `1.33`) with `spring-boot-dependencies` | T-R2.1 |
+| buildSrc/build.gradle | Pin build-plugin-only `jackson-databind` to `2.13.5` so Gradle 7.6.3 TestKit ASM does not fail on `jackson-core` 2.18.x Java 21 MR-JAR entries (T-4.5.2) | T-R2.1 (T-4.5.2) |
+| buildSrc/src/main/java/org/springframework/boot/build/JavaConventions.java | Drop `-Werror` on JDK 8 compiles (unsuppressible `ElementType.MODULE` warning from Log4j `2.25.x`) and pass `-Alog4j.graalvm.groupId`/`artifactId` | T-R2.1 (T-4.4) |
+| build.gradle | Add Gradle `capabilitiesResolution` rules selecting Groovy 3 (`org.codehaus.groovy` vs `thymeleaf-layout-dialect` 3.4.0's Groovy 4) and `at.yawk.lz4:lz4-java` (for `kafka-clients` 3.9.2 vs Elasticsearch / RabbitMQ `org.lz4:lz4-java`) | T-R2.1 (ADR-010, ADR-016) |
+| spring-boot-project/spring-boot-autoconfigure/build.gradle | Exclude `org/springframework/boot/autoconfigure/thymeleaf/**` from `sourceSets.test.java` in addition to `test` (ADR-008 §3; Thymeleaf 3.1.7 removed 3.0 test APIs) | T-R2.1 (ADR-008 §3) |
+| spring-boot-project/spring-boot/src/main/java/org/springframework/boot/web/embedded/tomcat/TldPatterns.java | Add `tomcat-coyote-ffm.jar` to `TOMCAT_SKIP` to match Tomcat `9.0.124` `catalina.properties` defaults | T-R2.1 |
+| spring-boot-project/spring-boot/src/test/java/org/springframework/boot/context/properties/PropertyMapperTests.java | Disambiguate `fail(null)` → `fail((String) null)` for AssertJ `3.27.7` | T-R2.1 (T-4.5.4) |
+
+### Managed dependency upgrades (T-R2.1)
+
+`spring-boot-dependencies` now carries all Boot-managed third-party security bumps from `lts-bom` (ADR-004, ADR-010, ADR-016) plus `XmlUnit2 2.10.0` (T-3.8.1 / CVE-2024-31573), together with companion safety pins (`log4j-to-slf4j 2.21.1`, `jackson-module-kotlin 2.17.3`, `xnio 3.8.14.Final`), `httpclient5-win` pinned at `5.1.4`, and the `mchange-commons-java` exclusion on `quartz`. Purely transitive dependencies not managed by Boot (`nimbus-jose-jwt 9.48`, `parsson 1.0.5`, `commons-beanutils 1.11.0`, `at.yawk.lz4:lz4-java 1.11.4` / `org.lz4:lz4-java 1.8.1`, and `snappy-java 1.1.10.12`) remain managed by `lts-dependencies` / `lts-starter-parent`.
+
 ## 2.7.18.1 (unreleased)
 
 All files changed relative to the base tag are listed here.

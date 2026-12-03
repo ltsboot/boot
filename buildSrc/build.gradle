@@ -39,7 +39,8 @@ dependencies {
 	checkstyle "io.spring.javaformat:spring-javaformat-checkstyle:${javaFormatVersion}"
 
 	implementation(platform("org.springframework:spring-framework-bom:${versions.springFramework}"))
-	implementation("com.fasterxml.jackson.core:jackson-databind:${versions.jackson}")
+	// ltsboot: pin buildSrc-only Jackson to 2.13.5 (Gradle 7.6.3 TestKit ASM cannot instrument jackson-core 2.18.x Java 21 MR-JAR entries; T-4.5.2)
+	implementation("com.fasterxml.jackson.core:jackson-databind:2.13.5")
 	implementation("com.gradle:gradle-enterprise-gradle-plugin:3.12.1")
 	implementation("com.tngtech.archunit:archunit:1.0.0")
 	implementation("commons-codec:commons-codec:${versions.commonsCodec}")

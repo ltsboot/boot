@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -218,9 +219,14 @@ class JavaConventions {
 				compile.setTargetCompatibility(SOURCE_AND_TARGET_COMPATIBILITY);
 			}
 			else if (buildingWithJava8(project)) {
-				args.addAll(Arrays.asList("-Werror", "-Xlint:unchecked", "-Xlint:deprecation", "-Xlint:rawtypes",
-						"-Xlint:varargs"));
+				// ltsboot: drop -Werror on JDK 8 because Log4j 2.25.x carries
+				// ElementType.MODULE annotations that trigger an unsuppressible JDK 8
+				// javac warning (T-4.4 / T-R2.1).
+				args.addAll(
+						Arrays.asList("-Xlint:unchecked", "-Xlint:deprecation", "-Xlint:rawtypes", "-Xlint:varargs"));
 			}
+			args.add("-Alog4j.graalvm.groupId=" + project.getGroup());
+			args.add("-Alog4j.graalvm.artifactId=" + project.getName());
 		});
 	}
 

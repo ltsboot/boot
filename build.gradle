@@ -47,6 +47,30 @@ allprojects {
 
 	configurations.all {
 		resolutionStrategy.cacheChangingModulesFor 0, "minutes"
+		// ltsboot: thymeleaf-layout-dialect 3.4.0 (ADR-004) pulls org.apache.groovy:groovy 4.x,
+		// which collides with Boot 2.7's org.codehaus.groovy:groovy 3.0.19 on the same capability
+		// (ADR-010 T-4.5.5). Keep Groovy 3 for Boot's own build.
+		resolutionStrategy.capabilitiesResolution.withCapability("org.codehaus.groovy:groovy") {
+			def groovy3 = candidates.find {
+				it.id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier && it.id.group == "org.codehaus.groovy"
+			}
+			if (groovy3 != null) {
+				select(groovy3)
+				because("Boot 2.7 stays on the org.codehaus.groovy 3.x line (ADR-010 T-4.5.5)")
+			}
+		}
+		// ltsboot: kafka-clients 3.9.2 (ADR-016) depends on at.yawk.lz4:lz4-java, which declares
+		// the org.lz4:lz4-java capability and collides with org.lz4:lz4-java from Elasticsearch /
+		// RabbitMQ stream-client (ADR-004 / ADR-010). Select the maintained at.yawk.lz4 artifact.
+		resolutionStrategy.capabilitiesResolution.withCapability("org.lz4:lz4-java") {
+			def maintained = candidates.find {
+				it.id instanceof org.gradle.api.artifacts.component.ModuleComponentIdentifier && it.id.group == "at.yawk.lz4"
+			}
+			if (maintained != null) {
+				select(maintained)
+				because("at.yawk.lz4:lz4-java replaces unmaintained org.lz4:lz4-java (ADR-004 / ADR-016)")
+			}
+		}
 	}
 }
 

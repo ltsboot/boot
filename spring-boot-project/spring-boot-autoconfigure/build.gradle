@@ -282,8 +282,18 @@ tasks.named("checkSpringConfigurationMetadata").configure {
 // ADR-008 section 3 (T-REL-2, decision 2026-11-19): Thymeleaf cannot parse the 4-part fork versions
 // (5.3.39.1 / 5.7.14.1); SpringTemplateEngine fails to initialize, so the Thymeleaf autoconfigure
 // tests cannot pass against the fork. Excluded until the targeted-thymeleaf-fork option is taken up.
+// With Thymeleaf 3.1.7 (T-R2.1 / ADR-004), the excluded test sources also target removed 3.0 APIs
+// (SpringWebFluxContext, servlet WebContext constructor), so exclude them from test compilation as well.
 // The disabled set (46 tests) is recorded in the workspace at
 // state/baselines/boot27-lts.thymeleaf-adr008-known-failures.txt
+sourceSets {
+	test {
+		java {
+			exclude "org/springframework/boot/autoconfigure/thymeleaf/**"
+		}
+	}
+}
+
 tasks.named("test") {
 	// The whole WelcomePageIntegrationTests class is excluded (Gradle applies a method-level
 	// exclude pattern to the entire class): 2 of its 9 methods fail at SpringTemplateEngine

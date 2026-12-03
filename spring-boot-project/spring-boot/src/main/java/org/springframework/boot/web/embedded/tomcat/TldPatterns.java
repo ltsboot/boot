@@ -1,5 +1,6 @@
 /*
  * Copyright 2012-2023 the original author or authors.
+ * Modifications Copyright 2026 the ltsboot contributors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -104,6 +105,7 @@ final class TldPatterns {
 		skipPatterns.add("taglibs-standard-spec-*.jar");
 		skipPatterns.add("tagsoup-*.jar");
 		skipPatterns.add("tomcat-api.jar");
+		skipPatterns.add("tomcat-coyote-ffm.jar");
 		skipPatterns.add("tomcat-coyote.jar");
 		skipPatterns.add("tomcat-dbcp.jar");
 		skipPatterns.add("tomcat-i18n-*.jar");
