@@ -71,6 +71,10 @@ allprojects {
 				because("at.yawk.lz4:lz4-java replaces unmaintained org.lz4:lz4-java (ADR-004 / ADR-016)")
 			}
 		}
+		// ltsboot: internal Gradle configurations using platform(project(":spring-boot-project:spring-boot-dependencies"))
+		// (e.g. spring-boot-docs examples) see both the direct log4j-to-slf4j 2.21.1 constraint and log4j-bom 2.25.5,
+		// so Gradle resolves 2.25.5 (which pulls slf4j-api 2.0.x and silences Logback 1.2; ADR-010 T-4.5.7).
+		resolutionStrategy.force("org.apache.logging.log4j:log4j-to-slf4j:2.21.1")
 	}
 }
 
