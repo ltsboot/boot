@@ -1,11 +1,12 @@
 # ltsboot changes
 
-## 2.7.18.2 (unreleased)
+## 2.7.18.2
 
 ### Changed files
 
 | File | Change | CVE/Issue |
 |---|---|---|
+| gradle.properties | Bump project version from `2.7.18.1-SNAPSHOT` to `2.7.18.2` (keeping `springFrameworkVersion=5.3.39.1`) | Release 2.7.18.2 |
 | gradle.properties | Align `assertjVersion` (`3.22.0` → `3.27.7`), `jacksonVersion` (`2.13.5` → `2.18.12`), and `tomcatVersion` (`9.0.83` → `9.0.124`) with `lts-bom` | T-R2.1 (ADR-004, ADR-016) |
 | spring-boot-project/spring-boot-dependencies/build.gradle | Align all 31 remaining Boot-managed third-party libraries with `lts-bom`, bump `XmlUnit2` (`2.9.1` → `2.10.0`, CVE-2024-31573), split removed `httpclient5-win` (`5.1.4`), add `com.mchange:mchange-commons-java` exclusion on `Quartz`, and add companion safety pins (`Log4j to SLF4J` `2.21.1`, `Jackson Module Kotlin` `2.17.3`, `XNIO` `3.8.14.Final`) | T-R2.1, T-3.8.1 (CVE-2024-31573, ADR-004, ADR-010, ADR-016) |
 | spring-boot-project/spring-boot-parent/build.gradle | Align internal `SnakeYAML` version (`1.32` → `1.33`) with `spring-boot-dependencies` | T-R2.1 |
@@ -20,7 +21,7 @@
 
 `spring-boot-dependencies` now carries all Boot-managed third-party security bumps from `lts-bom` (ADR-004, ADR-010, ADR-016) plus `XmlUnit2 2.10.0` (T-3.8.1 / CVE-2024-31573), together with companion safety pins (`log4j-to-slf4j 2.21.1`, `jackson-module-kotlin 2.17.3`, `xnio 3.8.14.Final`), `httpclient5-win` pinned at `5.1.4`, and the `mchange-commons-java` exclusion on `quartz`. Purely transitive dependencies not managed by Boot (`nimbus-jose-jwt 9.48`, `parsson 1.0.5`, `commons-beanutils 1.11.0`, `at.yawk.lz4:lz4-java 1.11.4` / `org.lz4:lz4-java 1.8.1`, and `snappy-java 1.1.10.12`) remain managed by `lts-dependencies` / `lts-starter-parent`.
 
-## 2.7.18.1 (unreleased)
+## 2.7.18.1 (2026-12-02)
 
 All files changed relative to the base tag are listed here.
 
