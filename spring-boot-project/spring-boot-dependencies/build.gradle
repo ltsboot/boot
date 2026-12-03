@@ -199,6 +199,14 @@ bom {
 			]
 		}
 	}
+	// ltsboot: transitive-only override from lts-dependencies (ADR-004 s6, CVE-2025-48734)
+	library("Commons BeanUtils", "1.11.0") {
+		group("commons-beanutils") {
+			modules = [
+				"commons-beanutils"
+			]
+		}
+	}
 	library("Commons Codec", "${commonsCodecVersion}") {
 		group("commons-codec") {
 			modules = [
@@ -1202,6 +1210,22 @@ bom {
 			]
 		}
 	}
+	// ltsboot: at.yawk.lz4:lz4-java replaces org.lz4:lz4-java 1.8.0 (ADR-004 s6, as lts-dependencies)
+	library("LZ4 Java", "1.11.4") {
+		group("at.yawk.lz4") {
+			modules = [
+				"lz4-java"
+			]
+		}
+	}
+	// ltsboot: org.lz4:lz4-java 1.8.1 is the Sonatype relocation POM to at.yawk.lz4 (Maven follows it; Gradle needs the capability rule, see lts-bom README)
+	library("LZ4 Java Relocation", "1.8.1") {
+		group("org.lz4") {
+			modules = [
+				"lz4-java"
+			]
+		}
+	}
 	library("Lombok", "1.18.30") {
 		group("org.projectlombok") {
 			modules = [
@@ -1424,10 +1448,26 @@ bom {
 			]
 		}
 	}
+	// ltsboot: transitive of spring-security-oauth2-jose (ADR-004 s6, CVE-2023-52428)
+	library("Nimbus JOSE JWT", "9.48") {
+		group("com.nimbusds") {
+			modules = [
+				"nimbus-jose-jwt"
+			]
+		}
+	}
 	library("Oracle Database", "21.5.0.0") {
 		group("com.oracle.database.jdbc") {
 			imports = [
 				"ojdbc-bom"
+			]
+		}
+	}
+	// ltsboot: transitive of elasticsearch-java (ADR-004 s6, CVE-2023-7272)
+	library("Parsson", "1.0.5") {
+		group("org.eclipse.parsson") {
+			modules = [
+				"parsson"
 			]
 		}
 	}
@@ -1712,6 +1752,14 @@ bom {
 			]
 		}
 	}
+	// ltsboot: transitive of kafka-clients 3.9.2 (CVE-2026-93451, CVE-2026-108106, CVE-2026-116590)
+	library("Snappy Java", "1.1.10.12") {
+		group("org.xerial.snappy") {
+			modules = [
+				"snappy-java"
+			]
+		}
+	}
 	library("Solr", "8.11.4") {
 		group("org.apache.solr") {
 			modules = [
@@ -1825,7 +1873,8 @@ bom {
 			]
 		}
 	}
-	library("Spring Kafka", "2.8.11") {
+	// ltsboot: Spring for Apache Kafka fork 2.8.11.1 (ADR-016)
+	library("Spring Kafka", "2.8.11.1") {
 		considerSnapshots()
 		group("org.springframework.kafka") {
 			modules = [

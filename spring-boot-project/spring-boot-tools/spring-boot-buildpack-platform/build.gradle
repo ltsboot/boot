@@ -6,6 +6,20 @@ plugins {
 
 description = "Spring Boot Buildpack Platform"
 
+// ltsboot: the build-tool classpath (Gradle and Maven plugins) stays on Jackson 2.14.3. jackson-core 2.15+
+// ships Java 21 multi-release classes that Gradle < 8.3 cannot instrument when it loads the Gradle plugin.
+// Substitution (not a constraint) so it wins over the enforced spring-boot-parent platform; the published POM
+// takes the resolved versions. Applications keep the Jackson version managed by spring-boot-dependencies.
+configurations.all {
+	resolutionStrategy.dependencySubstitution {
+		["com.fasterxml.jackson.core:jackson-core", "com.fasterxml.jackson.core:jackson-annotations",
+				"com.fasterxml.jackson.core:jackson-databind",
+				"com.fasterxml.jackson.module:jackson-module-parameter-names"].each { coordinates ->
+			substitute(module(coordinates)).using(module("${coordinates}:2.14.3"))
+		}
+	}
+}
+
 dependencies {
 	api("com.fasterxml.jackson.core:jackson-databind")
 	api("com.fasterxml.jackson.module:jackson-module-parameter-names")
